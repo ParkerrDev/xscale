@@ -36,7 +36,8 @@ jobs:
       - name: The Hyprland patch still fits Omarchy's own recipe (edge)
         run: |
           pkg/omarchy-channel.sh edge
-          pacman -Syyuu --noconfirm
+          # The patch check only needs the channel's recipe and sources.
+          pacman -Syy
           if [ "$(LC_ALL=C pacman -Si hyprland | awk '/^Repository / { print $3; exit }')" = omarchy ]; then
             su builder -c "bin/xscale recipe hyprland /tmp/recipe-omarchy"
             su builder -c "cd /tmp/recipe-omarchy && GNUPGHOME=/tmp/recipe-omarchy/.gnupg makepkg --config \"$GITHUB_WORKSPACE/pkg/makepkg.conf\" --nobuild --nodeps"

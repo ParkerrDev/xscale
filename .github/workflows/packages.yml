@@ -80,9 +80,11 @@ jobs:
       - name: Released already?
         id: released
         if: steps.recipe.outputs.skip != 'yes'
+        env:
+          TAG: ${{ steps.recipe.outputs.tag }}
         run: |
-          if gh release view "${{ steps.recipe.outputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Released already: ${{ steps.recipe.outputs.tag }}"
+          if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false ]; then
+            echo "Released already: $TAG"
             echo "already=yes" >>"$GITHUB_OUTPUT"
           fi
       - name: Build
@@ -92,7 +94,8 @@ jobs:
           su builder -c 'makepkg --printsrcinfo' |
             awk '$1 ~ /^(make|check)?depends$/ { print $3 }' | sed 's/[<>=].*//' |
             xargs pacman -S --noconfirm --needed --asdeps
-          su builder -c 'GNUPGHOME=/tmp/recipe/.gnupg PKGDEST=/tmp/out makepkg --config "$GITHUB_WORKSPACE/pkg/makepkg.conf" --noconfirm'
+          runuser -u builder -- env GNUPGHOME=/tmp/recipe/.gnupg PKGDEST=/tmp/out \
+            makepkg --config "$GITHUB_WORKSPACE/pkg/makepkg.conf" --noconfirm
           cd /tmp/out
           sha256sum -- *.pkg.tar.zst >SHA256SUMS
           cat SHA256SUMS
@@ -103,13 +106,22 @@ jobs:
           subject-path: /tmp/out/*.pkg.tar.zst
       - name: Release
         if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
+        env:
+          version: ${{ steps.recipe.outputs.version }}
+          tag: ${{ steps.recipe.outputs.tag }}
+          from: ${{ steps.recipe.outputs.from }}
         run: |
-          version=${{ steps.recipe.outputs.version }}
-          tag=${{ steps.recipe.outputs.tag }}
-          from="${{ steps.recipe.outputs.from }}"
-          # two channels can offer the same version: the first to finish releases it
-          gh release create "$tag" /tmp/out/*.pkg.tar.zst /tmp/out/SHA256SUMS \
-            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
-            --title "${tag%-"$version"} $version" \
-            --notes "xscale's $NAME for $from $NAME ${version%.*}: $from own recipe with xscale's patch, built by the packages workflow. \`xscale install\` downloads it and checks it against SHA256SUMS. \`gh attestation verify FILE -R $GITHUB_REPOSITORY\` shows which run of this repository built it." ||
-            gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null
+          for delay in 0 5 20; do
+            sleep "$delay"
+            if gh release create "$tag" /tmp/out/*.pkg.tar.zst /tmp/out/SHA256SUMS \
+              -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "${tag%-"$version"} $version" \
+              --notes "xscale's $NAME for $from $NAME ${version%.*}: $from own recipe with xscale's patch, built by the packages workflow. \`xscale install\` downloads it and checks it against SHA256SUMS. \`gh attestation verify FILE -R $GITHUB_REPOSITORY\` shows which run of this repository built it."; then
+              exit 0
+            fi
+            # Another channel can publish the same tag while this job is building.
+            if [ "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false ]; then
+              exit 0
+            fi
+          done
+          exit 1
