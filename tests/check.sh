@@ -77,6 +77,7 @@ for release in 0.56.2-4.6 0.57.0-1.8; do
   if grep -Fxq "$url" "$XDG_CACHE_HOME/request"; then
     echo "ok   installer selects Hyprland $release"
   else
+    cat "$tmp/install.log" >&2
     echo "FAIL installer requested the wrong release for $SYNC_hyprland"
     fail=1
   fi

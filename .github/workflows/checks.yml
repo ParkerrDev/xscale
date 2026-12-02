@@ -25,7 +25,7 @@ jobs:
           shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh tests/check.sh
           luac -p hypr/xscale.lua
           tests/hyprland-xwayland-reload.sh
-          tests/check.sh
+          runuser -u builder -- tests/check.sh
       - name: The patches still fit Arch's recipes
         run: |
           chown -R builder .
