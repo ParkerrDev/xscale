@@ -5,8 +5,8 @@ name: packages
 # recipe pacman's version comes from (Arch's, or Omarchy's in omacom/omarchy-pkgs)
 # with xscale's patch (`xscale recipe`), attested, and released as NAME-VERSION
 # (NAME-omarchy-VERSION for Omarchy's recipe) with a SHA256SUMS, which is what
-# `xscale install` downloads. A version already released is not built again; a
-# channel whose Hyprland is Arch's builds nothing of its own.
+# `xscale install` downloads. Manual runs also compile versions already
+# published. A channel whose Hyprland is Arch's builds nothing of its own.
 on:
   schedule:
     - cron: "17 5 * * *"
@@ -88,7 +88,7 @@ jobs:
             echo "already=yes" >>"$GITHUB_OUTPUT"
           fi
       - name: Build
-        if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
+        if: steps.recipe.outputs.skip != 'yes' && (steps.released.outputs.already != 'yes' || github.event_name == 'workflow_dispatch')
         working-directory: /tmp/recipe
         run: |
           su builder -c 'makepkg --printsrcinfo' |
