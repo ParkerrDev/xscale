@@ -10,6 +10,8 @@ on:
   pull_request:
   schedule:
     - cron: "41 4 * * *"
+permissions:
+  contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -17,15 +19,31 @@ jobs:
     steps:
       - name: Tools
         run: |
-          pacman -Syu --noconfirm --needed git base-devel shellcheck lua python
+          pacman -Syu --noconfirm --needed git base-devel shellcheck lua python jq
           useradd -m builder
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Shell and Lua
         run: |
-          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh tests/check.sh
+          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh tests/check.sh tests/omarchy-config.sh
           luac -p hypr/xscale.lua
           tests/hyprland-xwayland-reload.sh
           runuser -u builder -- tests/check.sh
+      - name: Install and remove xscale on current Omarchy branches
+        shell: bash
+        run: |
+          upstream=$(mktemp -d)
+          chown builder "$upstream"
+          runuser -u builder -- git -C "$upstream" init -q
+          runuser -u builder -- git -C "$upstream" remote add origin https://github.com/omacom/omarchy.git
+          runuser -u builder -- git -C "$upstream" sparse-checkout set bin config/hypr default/hypr
+          for ref in dev master HEAD; do
+            runuser -u builder -- git -C "$upstream" fetch -q --depth=1 --filter=blob:none origin "$ref"
+            runuser -u builder -- git -C "$upstream" checkout -q --detach FETCH_HEAD
+            echo "Testing Omarchy $ref at $(runuser -u builder -- git -C "$upstream" rev-parse HEAD)"
+            runuser -u builder -- tests/omarchy-config.sh "$upstream"
+          done
       - name: The patches still fit Arch's recipes
         run: |
           chown -R builder .

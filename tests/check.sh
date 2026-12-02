@@ -54,6 +54,11 @@ expect "hyprland " "an Omarchy Hyprland without xwayland:scale"
 export HAVE_hyprland=0.57.2-9.8 PACKAGER_hyprland="xscale"
 expect "" "xscale's Hyprland"
 
+export HAVE_hyprland=0.57.2-9.7
+expect "hyprland " "a patched Hyprland with an older xscale revision"
+export SYNC_hyprland=0.57.2-12 HAVE_hyprland=0.57.2-9.8
+expect "hyprland " "a patched Hyprland behind the edge channel"
+
 export HAVE_hyprland=0.57.2-2 SYNC_hyprland=0.57.2-2 REPO_hyprland=extra PACKAGER_hyprland="Arch"
 hyprland yes
 expect "hyprland " "Arch's Hyprland, whatever its binary says"

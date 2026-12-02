@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts xscale in place on Omarchy 4:
+# Puts xscale in place on Omarchy:
 #
 #   curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh | bash
 #   ./install.sh                  the same, from a clone
@@ -18,7 +18,7 @@
 #                                                runs before the hooks that build
 #                                                plugins against Hyprland
 #
-# and adds a marked block of one line to the end of ~/.config/hypr/hyprland.lua.
+# and adds a marked block to the existing Hyprland configuration.
 # Then `xscale install` puts xscale's Hyprland and Xwayland in place of Arch's
 # (sudo pacman -U). Log out and back in after it. It is safe to run again, and
 # `xscale uninstall` takes all of it back.
@@ -45,6 +45,7 @@ fi
 ROOT=$(dirname "$(readlink -f "$0")")
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
+HYPRLAND_CONF=$CONFIG/hypr/hyprland.conf
 
 packages=yes
 case ${1:-} in
@@ -57,7 +58,7 @@ case ${1:-} in
 esac
 
 if ! command -v hyprctl >/dev/null || ! command -v pacman >/dev/null; then
-  echo "xscale is for Hyprland on Arch (Omarchy 4)" >&2
+  echo "xscale needs Hyprland and pacman" >&2
   exit 1
 fi
 
@@ -79,13 +80,26 @@ if [ -L "$old_hook" ] && [ "$(readlink -f "$old_hook")" = "$ROOT/hooks/post-upda
 link "$ROOT/hooks/post-update.sh" "$CONFIG/omarchy/hooks/post-update.d/40-xscale.sh"
 link "$ROOT/session/uwsm-env" "$CONFIG/uwsm/env.d/50-xscale"
 
-if [ -f "$HYPRLAND_LUA" ] && ! grep -q '^-- >>> xscale' "$HYPRLAND_LUA"; then
-  cat >>"$HYPRLAND_LUA" <<'LUA'
+if [ -f "$HYPRLAND_LUA" ]; then
+  if ! grep -q '^-- >>> xscale' "$HYPRLAND_LUA"; then
+    cat >>"$HYPRLAND_LUA" <<'LUA'
 
 -- >>> xscale (install.sh adds this block, uninstall.sh removes it)
 if package.searchpath("hypr.xscale", package.path) then require("hypr.xscale") end
 -- <<< xscale
 LUA
+  fi
+elif [ -f "$HYPRLAND_CONF" ]; then
+  if ! grep -q '^# >>> xscale' "$HYPRLAND_CONF"; then
+    cat >>"$HYPRLAND_CONF" <<'CONF'
+
+# >>> xscale (install.sh adds this block, uninstall.sh removes it)
+exec = ~/.local/bin/xscale settings --hyprlang
+# <<< xscale
+CONF
+  fi
+else
+  echo "Run install.sh again once your Hyprland config exists in $CONFIG/hypr." >&2
 fi
 echo "xscale is linked."
 

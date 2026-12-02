@@ -6,7 +6,6 @@ set -euo pipefail
 
 ROOT=$(dirname "$(readlink -f "$0")")
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
-HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
 
 unlink_ours() {
   local name=$1
@@ -23,14 +22,17 @@ unlink_ours "$CONFIG/omarchy/hooks/post-update.d/50-xscale.sh"
 unlink_ours "$CONFIG/omarchy/hooks/post-update.d/40-xscale.sh"
 unlink_ours "$CONFIG/uwsm/env.d/50-xscale"
 
-if [ -f "$HYPRLAND_LUA" ] && grep -q '^-- >>> xscale' "$HYPRLAND_LUA"; then
+for config in "$CONFIG/hypr/hyprland.lua" "$CONFIG/hypr/hyprland.conf"; do
+  [ -f "$config" ] || continue
+  grep -Eq '^(--|#) >>> xscale' "$config" || continue
   # the block, and the empty line install.sh put before it
-  awk '/^-- >>> xscale/ { if (held_set && held != "") print held; held_set = 0; skip = 1; next }
-       skip { if (/^-- <<< xscale/) skip = 0; next }
+  awk '/^(--|#) >>> xscale/ { if (held_set && held != "") print held; held_set = 0; skip = 1; next }
+       skip { if (/^(--|#) <<< xscale/) skip = 0; next }
        { if (held_set) print held; held = $0; held_set = 1 }
-       END { if (held_set) print held }' "$HYPRLAND_LUA" >"$HYPRLAND_LUA.xscale-tmp"
-  mv "$HYPRLAND_LUA.xscale-tmp" "$HYPRLAND_LUA"
-fi
+       END { if (held_set) print held }' "$config" >"$config.xscale-tmp"
+  cat "$config.xscale-tmp" >"$config"
+  rm "$config.xscale-tmp"
+done
 
 rm -rf "$CONFIG/xscale"
 

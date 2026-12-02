@@ -21,7 +21,7 @@ X11 has one coordinate space and one DPI for all its clients, so under Wayland a
 curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh | bash
 ```
 
-> Omarchy 4 (Arch, Hyprland 0.56 and 0.57; built and run through 0.57.2; latest reload fix covered by a focused regression test). It asks for sudo once, to put xscale's Hyprland and Xwayland in place of Arch's: Arch's own packages with one patch each, prebuilt by this repository's CI for the release Arch has. Log out and back in after it.
+> For Omarchy with Hyprland 0.56 or 0.57. The installer supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks for sudo to install the patched packages. Log out and back in to use them.
 > `xscale uninstall` puts Arch's back and takes the rest away.
 
 ---
@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh
 It:
 
 1. clones xscale into `~/.local/share/xscale`, or updates the copy there;
-2. links the command, `hypr/xscale.lua`, the post-update hook and Steam's session variable into your home folder, and adds one marked line to the end of `~/.config/hypr/hyprland.lua`;
+2. links the command, Lua module, post-update hook and Steam's session variable into your home folder, then adds a marked block to the existing Hyprland config;
 3. runs `xscale install`: downloads xscale's Hyprland and Xwayland, checks them against their release's checksums, and installs them and `xsettingsd` with `sudo pacman`.
 
 Log out and back in, and X11 apps are drawn at their monitors' scale.
@@ -84,6 +84,8 @@ xscale install                                   # the packages, when you are re
 
 ### Updates
 
+The daily checks install and remove xscale against the current `dev`, `master` and default branch of `omacom/omarchy`. They exercise each branch's session config and post-update hook. Omarchy's `dev` uses the edge package repository. Omarchy 3.8.5 `master` uses a Hyprlang config with Hyprland 0.56 on stable. Hyprland 0.57 requires a Lua config.
+
 When Arch or Omarchy releases a new Hyprland or Xwayland, `omarchy update` installs theirs in place of xscale's. The post-update hook then installs xscale's build of the new release, with the sudo the update already asked for. If sudo has closed, or the new release came out too recently to be prebuilt, it says to run `xscale install`, which builds it here if it has to.
 
 Hyprland plugins are built against the installed Hyprland's headers (hyprpm does that), and xscale's Hyprland installs its headers like Arch's.
@@ -94,7 +96,7 @@ Hyprland plugins are built against the installed Hyprland's headers (hyprpm does
 xscale uninstall
 ```
 
-It puts Arch's Hyprland and Xwayland back, takes the links, the line in `hyprland.lua` and the written settings away, and says how to remove the clone.
+It restores the repository packages and removes xscale's links, marked configuration block and generated settings.
 
 </details>
 
@@ -127,7 +129,7 @@ xscale recipe NAME DIR     Arch's (or Omarchy's) recipe for NAME with xscale's p
 
 <br>
 
-The scale is `scale` at the top of `hypr/xscale.lua`:
+The scale is `scale` in `hypr/xscale.lua`, or `xwayland:scale` in `hypr/xscale.conf` for Hyprlang sessions.
 
 | `scale` | X11 apps render at | |
 |---|---|---|

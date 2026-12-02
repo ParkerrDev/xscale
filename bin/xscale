@@ -137,7 +137,14 @@ write_settings() {
 }
 
 cmd_settings() {
-  local scale display tries pidfile pid
+  local scale display tries pidfile pid reply
+  if [ "${1:-}" = --hyprlang ]; then
+    # The running compositor can still be stock until the next login.
+    if hyprctl -j getoption xwayland:unscaled_windows | jq -e 'has("int") or has("bool")' >/dev/null 2>&1; then
+      reply=$(hyprctl keyword source "$ROOT/hypr/xscale.conf")
+      [ "$reply" = ok ] || die "loading the Hyprlang settings: $reply"
+    fi
+  fi
   scale=$(x11_scale)
   [ "$scale" = 0 ] && scale=1
   write_settings "$scale"
@@ -170,7 +177,11 @@ cmd_settings() {
   # what starts through systemd and D-Bus, and, through session/uwsm-env, for
   # the whole of the next session (launchers pass their own environment on)
   echo "export STEAM_FORCE_DESKTOPUI_SCALING=$scale" >"$CONFIG/env"
-  hyprctl eval "hl.env(\"STEAM_FORCE_DESKTOPUI_SCALING\", \"$scale\")" >/dev/null 2>&1 || true
+  if [ "${1:-}" = --hyprlang ]; then
+    hyprctl keyword env "STEAM_FORCE_DESKTOPUI_SCALING,$scale" >/dev/null
+  else
+    hyprctl eval "hl.env(\"STEAM_FORCE_DESKTOPUI_SCALING\", \"$scale\")" >/dev/null 2>&1 || true
+  fi
   dbus-update-activation-environment --systemd "STEAM_FORCE_DESKTOPUI_SCALING=$scale" >/dev/null 2>&1 ||
     systemctl --user set-environment "STEAM_FORCE_DESKTOPUI_SCALING=$scale" 2>/dev/null || true
   echo "xscale: X11 apps on $display render at $scale"
@@ -233,7 +244,12 @@ in_place() {
   local name=$1 have sync
   have=$(installed_version "$name")
   [ -n "$have" ] || return 1
-  is_ours "$have" && return 0
+  if is_ours "$have"; then
+    sync=$(arch_version "$name") || return 0
+    [ -n "$sync" ] || return 0
+    [ "$(vercmp "$have" "$sync.$(overlay_value "$name" release "$sync")")" -ge 0 ]
+    return
+  fi
   [ "$name" = hyprland ] && [ "$(installed_origin "$name")" = Omarchy ] && hyprland_scales || return 1
   sync=$(arch_version "$name")
   [ -z "$sync" ] || [ "$(vercmp "$have" "$sync")" -ge 0 ]
@@ -403,7 +419,7 @@ cmd_install() {
       continue
     fi
     if in_place "$name"; then
-      echo "xscale: $name $have is Omarchy's and has xwayland:scale itself"
+      echo "xscale: $name $have already supports X11 scaling"
       continue
     fi
     if is_ours "$have"; then have=${have%.*}; fi
@@ -497,7 +513,7 @@ case "${1:-}" in
   install) shift; cmd_install "$@" ;;
   restore) cmd_restore ;;
   uninstall) cmd_uninstall ;;
-  settings) cmd_settings ;;
+  settings) shift; cmd_settings "$@" ;;
   build) cmd_build ;;
   recipe) shift; cmd_recipe "$@" ;;
   -h | --help | help | "") usage ;;
