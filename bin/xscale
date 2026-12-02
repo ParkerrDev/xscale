@@ -239,21 +239,28 @@ in_place() {
   [ -z "$sync" ] || [ "$(vercmp "$have" "$sync")" -ge 0 ]
 }
 
-overlay_value() {
-  sed -n "s/^_xscale_$2=//p" "$ROOT/pkg/$1/overlay.bash" | head -1 | tr -d '"'
-}
+# Evaluate the same overlay as makepkg, with pkgver stripped of epoch and pkgrel.
+overlay_value() (
+  local field=_xscale_$2 version=${3#*:}
+  # shellcheck disable=SC1090
+  pkgver=${version%-*} source "$ROOT/pkg/$1/overlay.bash"
+  printf '%s\n' "${!field}"
+)
 
 # The version of xscale's build of NAME for the version Arch has
 wanted_version() {
   local arch
   arch=$(arch_version "$1")
   [ -n "$arch" ] || die "pacman knows no $1"
-  echo "$arch.$(overlay_value "$1" release)"
+  echo "$arch.$(overlay_value "$1" release "$arch")"
 }
 
 cmd_recipe() {
   local name=${1:-} dir=${2:-} version log patch
-  [ -f "$ROOT/pkg/$name/overlay.bash" ] || die "recipe: hyprland or xorg-xwayland"
+  case $name in
+    hyprland|xorg-xwayland) ;;
+    *) die "recipe: hyprland or xorg-xwayland" ;;
+  esac
   [ -n "$dir" ] || die "recipe: say where to write it"
   # what is there is replaced, so it has to be an earlier recipe or nothing
   [ ! -e "$dir" ] || [ -f "$dir/PKGBUILD" ] || [ -z "$(ls -A "$dir")" ] || die "$dir holds something other than a recipe"
@@ -272,7 +279,7 @@ cmd_recipe() {
   fi
   { echo; cat "$ROOT/pkg/$name/overlay.bash" "$ROOT/pkg/overlay.bash"; } >>"$dir/PKGBUILD"
   # every patch the overlay may pick; it picks by the version it builds
-  for patch in $(overlay_value "$name" patches); do
+  for patch in $(overlay_value "$name" patches "$version"); do
     cp "$ROOT/patches/$patch" "$dir/"
   done
   # the source's signature is checked against the keys Arch's recipe ships
@@ -282,7 +289,7 @@ cmd_recipe() {
     GNUPGHOME=$dir/.gnupg gpg --quiet --batch --import "$dir"/keys/pgp/*.asc 2>/dev/null || true
     GNUPGHOME=$dir/.gnupg gpgconf --kill all 2>/dev/null || true
   fi
-  echo "$version.$(overlay_value "$name" release)"
+  echo "$version.$(overlay_value "$name" release "$version")"
 }
 
 # omarchy_recipe NAME VERSION DIR: Omarchy's recipe for NAME at the commit of

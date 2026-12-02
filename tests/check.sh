@@ -60,4 +60,25 @@ expect "hyprland " "Arch's Hyprland, whatever its binary says"
 
 export HAVE_xorg_xwayland=24.1.14-1 HAVE_hyprland=0.57.2-2.8
 expect "xorg-xwayland " "Arch's Xwayland"
+
+# Capture the installer's release lookup before it can install anything.
+cat >"$tmp/bin/curl" <<'SH'
+#!/bin/bash
+printf '%s\n' "${!#}" >"$XDG_CACHE_HOME/request"
+exit 1
+SH
+chmod +x "$tmp/bin/curl"
+export HAVE_xorg_xwayland=24.1.14-1.1 XSCALE_REPO=ParkerrDev/xscale
+for release in 0.56.2-4.6 0.57.0-1.8; do
+  export HAVE_hyprland=${release%.*} SYNC_hyprland=${release%.*}
+  rm -f "$XDG_CACHE_HOME/request"
+  "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 || true
+  url="https://github.com/$XSCALE_REPO/releases/download/hyprland-$release/SHA256SUMS"
+  if grep -Fxq "$url" "$XDG_CACHE_HOME/request"; then
+    echo "ok   installer selects Hyprland $release"
+  else
+    echo "FAIL installer requested the wrong release for $SYNC_hyprland"
+    fail=1
+  fi
+done
 exit "$fail"
