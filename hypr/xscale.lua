@@ -46,5 +46,11 @@ end
 -- X11 toolkits learn the scale from the X resources and XSETTINGS, which
 -- exist once Xwayland is up: `xscale settings` waits for it
 hl.on("hyprland.start", function()
+  -- xscale-early.lua keeps Omarchy's GDK_SCALE out of Hyprland, but systemd
+  -- outlives a login and can still hold the one an earlier session exported
+  -- there, which apps started through it would take
+  if hl.get_config("xwayland:scale") ~= nil and os.getenv("GDK_SCALE") == nil then
+    hl.exec_cmd("systemctl --user unset-environment GDK_SCALE")
+  end
   hl.exec_cmd((os.getenv("HOME") or "") .. "/.local/bin/xscale settings")
 end)

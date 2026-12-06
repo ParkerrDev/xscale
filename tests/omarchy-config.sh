@@ -39,24 +39,36 @@ cmp "$config" "$tmp/installed"
 
 if [ "$entry" = hyprland.lua ]; then
   # Run upstream's module path setup and xscale. Other desktop modules need a compositor.
-  lua - "$config" <<'LUA'
+  grep -B1 -F 'require("default.hypr.omarchy")' "$config" | grep -Fxq -- '-- <<< xscale'
+  lua - "$config" "$upstream/default/hypr/monitors.lua" <<'LUA'
 local load_module = require
 function require(name)
-  if name == "hypr.xscale" then return load_module(name) end
+  if name == "hypr.xscale" or name == "hypr.xscale-early" then return load_module(name) end
 end
-local scale, binding, rule, start
+local scale, binding, rule, start, envs, execs = nil, nil, nil, nil, {}, {}
 hl = {
   get_config = function() return true end,
+  env = function(name, value) envs[name] = value end,
+  monitor = function() end,
   config = function(value) scale = value.xwayland.scale end,
   window_rule = function(value) rule = value.xwayland_unscaled end,
   dsp = { window = { set_prop = function(value) return value end } },
   bind = function(key, action) binding = {key, action.prop} end,
   on = function(event, callback) if event == "hyprland.start" then start = callback end end,
-  exec_cmd = function(cmd) assert(cmd == os.getenv("HOME") .. "/.local/bin/xscale settings") end,
+  exec_cmd = function(cmd) execs[#execs + 1] = cmd end,
 }
+-- twice, as a reload runs it again: the env filter must not wrap itself
+dofile(arg[1])
 dofile(arg[1])
 assert(scale == -1 and rule and binding[1] == "SUPER + ALT + X" and binding[2] == "xwayland_unscaled")
+-- Omarchy's defaults set GDK_SCALE: left out; anything else, and the user's own, kept
+dofile(arg[2])
+assert(envs.GDK_SCALE == nil, "Omarchy's GDK_SCALE got through")
+hl.env("XSCALE_TEST", "1")
+load('hl.env("GDK_SCALE", "3")', "@" .. os.getenv("HOME") .. "/.config/hypr/monitors.lua")()
+assert(envs.XSCALE_TEST == "1" and envs.GDK_SCALE == "3", "the user's own environment was dropped")
 start()
+assert(execs[#execs] == os.getenv("HOME") .. "/.local/bin/xscale settings")
 LUA
 else
   grep -Fxq 'exec = ~/.local/bin/xscale settings --hyprlang' "$config"

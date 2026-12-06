@@ -41,7 +41,7 @@ Changing either `xwayland:scale` or `xwayland:force_zero_scaling` refreshes the 
 
 ### The toolkits
 
-No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits the scale through the X resources (`Xft.dpi`, `Xcursor.size`) and XSETTINGS (GTK's scale, font, icon and cursor theme, copied from the Wayland side), and Steam through its own variable, which reaches the whole session through uwsm.
+No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits the scale through the X resources (`Xft.dpi`, `Xcursor.size`) and XSETTINGS (GTK's scale, font, icon and cursor theme, copied from the Wayland side), and Steam through its own variable, which reaches the whole session through uwsm. Omarchy's own `GDK_SCALE` is left out of the session while xscale's Hyprland runs ([hypr/xscale-early.lua](hypr/xscale-early.lua), loaded before Omarchy's defaults): on top of those settings GTK and Steam would count the scale twice and come out at twice their size. A `GDK_SCALE` you set yourself in `~/.config/hypr` still applies.
 
 ### The packages
 
@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh
 It:
 
 1. clones xscale into `~/.local/share/xscale`, or updates the copy there;
-2. links the command, Lua module, post-update hook and Steam's session variable into your home folder, then adds a marked block to the existing Hyprland config;
+2. links the command, Lua modules, post-update hook and Steam's session variable into your home folder, then adds marked blocks to the existing Hyprland config (one at the end, and one before Omarchy's defaults);
 3. runs `xscale install`: downloads xscale's Hyprland and Xwayland, checks them against their release's checksums, and installs them and `xsettingsd` with `sudo pacman`.
 
 Log out and back in, and X11 apps are drawn at their monitors' scale.
