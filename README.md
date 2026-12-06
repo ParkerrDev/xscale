@@ -18,7 +18,7 @@ X11 has one coordinate space and one DPI for all its clients, so under Wayland a
 | **xscale** | **sharp, the size of the Wayland app** | **sharp, the size of the Wayland app** |
 
 ```bash
-omarchy plugin add https://github.com/ParkerrDev/xscale --section tray --yes
+omarchy plugin add https://github.com/ParkerrDev/xscale --enable
 ```
 
 Then click the new button in the bar's tray to set it up.
@@ -65,7 +65,7 @@ The [packages workflow](.github/workflows/packages.yml) builds both once a day f
 ### As an Omarchy plugin
 
 ```bash
-omarchy plugin add https://github.com/ParkerrDev/xscale --section tray --yes
+omarchy plugin add https://github.com/ParkerrDev/xscale --enable
 ```
 
 or **Setup › Plugins › Add** with that address. It clones xscale into `~/.config/omarchy/plugins/io.github.parkerrdev.xscale` and puts its button in the bar. Adding it changes nothing else. The button's state:
