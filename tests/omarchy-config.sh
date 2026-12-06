@@ -62,7 +62,10 @@ dofile(arg[1])
 dofile(arg[1])
 assert(scale == -1 and rule and binding[1] == "SUPER + ALT + X" and binding[2] == "xwayland_unscaled")
 -- Omarchy's defaults set GDK_SCALE: left out; anything else, and the user's own, kept
-dofile(arg[2])
+-- Omarchy's own file where it has one (not every branch does), else a stand-in
+local defaults = io.open(arg[2]) and assert(loadfile(arg[2]))
+  or load('hl.env("GDK_SCALE", "2")', "@" .. arg[2])
+defaults()
 assert(envs.GDK_SCALE == nil, "Omarchy's GDK_SCALE got through")
 hl.env("XSCALE_TEST", "1")
 load('hl.env("GDK_SCALE", "3")', "@" .. os.getenv("HOME") .. "/.config/hypr/monitors.lua")()
