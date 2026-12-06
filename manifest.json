@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.parkerrdev.xscale",
+  "name": "xscale",
+  "version": "1.0.0",
+  "author": "ParkerrDev",
+  "license": "MIT",
+  "description": "X11 apps (Steam, Wine, Electron, older GTK) as sharp as Wayland apps and the same size on every monitor, at any fractional scale. The bar button sets up xscale's patched Hyprland and Xwayland after asking in a terminal, then shows its status.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "plugin/XscaleWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "xscale",
+    "description": "Set up xscale, or see what scale X11 apps render at.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "tray"
+  }
+}

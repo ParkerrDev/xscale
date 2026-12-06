@@ -1,8 +1,7 @@
 #!/bin/bash
 # Puts xscale in place on Omarchy:
 #
-#   curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh | bash
-#   ./install.sh                  the same, from a clone
+#   ./install.sh                  from a clone (or the Omarchy plugin's copy)
 #   ./install.sh --no-packages    the links only; `xscale install` later
 #
 # It links, with no root (each a symlink into this folder):

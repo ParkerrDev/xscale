@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Shell and Lua
         run: |
-          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh tests/check.sh tests/omarchy-config.sh
+          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh plugin/control tests/check.sh tests/omarchy-config.sh
           luac -p hypr/xscale.lua
           tests/hyprland-xwayland-reload.sh
           runuser -u builder -- tests/check.sh

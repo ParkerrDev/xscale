@@ -1,0 +1,6 @@
+{
+  "tooltip.setup": "xscale: set up sharp X11 apps at the right size on every monitor",
+  "tooltip.repair": "xscale: needs setting up again (an update replaced its packages or config)",
+  "tooltip.relogin": "xscale: log out and back in to use it",
+  "tooltip.ready": "xscale: X11 apps are sharp and the right size on every monitor"
+}

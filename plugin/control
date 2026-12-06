@@ -1,0 +1,76 @@
+#!/bin/bash
+# What the xscale bar widget runs. Adding or enabling the widget changes
+# nothing on the system: setup runs only after a yes in a terminal.
+#
+#   control state    one word: setup, repair, relogin or ready
+#   control setup    install.sh, after asking (packages through sudo pacman)
+#   control status   xscale status, until a key is pressed
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd -P)
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+
+# The xscale already set up, wherever it was cloned (an existing checkout is
+# never pointed at this copy), else this one
+root() {
+  local bin
+  if bin=$(readlink -f -- "$HOME/.local/bin/xscale" 2>/dev/null) && [ -x "$bin" ]; then
+    dirname -- "$(dirname -- "$bin")"
+  else
+    printf '%s\n' "$repo"
+  fi
+}
+
+state() {
+  local lua=$config/hypr/hyprland.lua
+  if [ ! -x "$HOME/.local/bin/xscale" ] || [ ! -e "$config/hypr/xscale.lua" ]; then
+    echo setup
+  elif [ -f "$lua" ] && grep -q '^require("default\.hypr\.omarchy")' "$lua" &&
+    ! grep -q '^-- >>> xscale: before' "$lua"; then
+    # set up by an xscale from before the block that keeps GDK_SCALE out
+    echo repair
+  elif ! "$HOME/.local/bin/xscale" check >/dev/null 2>&1; then
+    echo repair
+  elif ! hyprctl -j getoption xwayland:scale 2>/dev/null | grep -q '"float"'; then
+    echo relogin
+  else
+    echo ready
+  fi
+}
+
+case ${1:-} in
+  state) state ;;
+  setup)
+    [ -t 0 ] && [ -t 1 ] || { echo "Setup needs a terminal; nothing changed." >&2; exit 1; }
+    dir=$(root)
+    cat <<PLAN
+xscale draws X11 apps at your highest monitor scale and shows them at their
+logical size on every monitor, sharp and the same size as Wayland apps.
+
+Setup runs $dir/install.sh, which:
+  - links the xscale command, two Hyprland modules, a post-update hook and a
+    session variable into your home folder, and adds two marked blocks to
+    ~/.config/hypr/hyprland.lua
+  - installs xscale's Hyprland and Xwayland with sudo pacman -U, from this
+    repository's checksummed releases (or builds them here when a release is
+    not out yet)
+
+xscale uninstall takes all of it back. Log out and back in afterwards.
+PLAN
+    read -r -p "Set up xscale now? [y/N] " answer
+    case $answer in
+      y | Y) "$dir/install.sh" ;;
+      *) echo "Nothing changed." ;;
+    esac
+    read -r -n 1 -s -p "Press any key to close."
+    ;;
+  status)
+    "$(root)/bin/xscale" status || true
+    if [ "$(state)" = relogin ]; then echo; echo "Log out and back in to use xscale's Hyprland."; fi
+    echo
+    read -r -n 1 -s -p "Press any key to close."
+    ;;
+  *)
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2
+    exit 2
+    ;;
+esac

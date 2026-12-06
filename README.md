@@ -18,10 +18,12 @@ X11 has one coordinate space and one DPI for all its clients, so under Wayland a
 | **xscale** | **sharp, the size of the Wayland app** | **sharp, the size of the Wayland app** |
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh | bash
+omarchy plugin add https://github.com/ParkerrDev/xscale --section tray --yes
 ```
 
-> For Omarchy with Hyprland 0.56 or 0.57. The installer supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks for sudo to install the patched packages. Log out and back in to use them.
+Then click the new button in the bar's tray to set it up.
+
+> For Omarchy with Hyprland 0.56 or 0.57. The plugin needs Omarchy 4.5 or newer; on older Omarchy, install [by hand](#by-hand). Setup supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks before changing anything, then asks for sudo to install the patched packages. Log out and back in to use them.
 > `xscale uninstall` puts Arch's back and takes the rest away.
 
 ---
@@ -60,17 +62,27 @@ The [packages workflow](.github/workflows/packages.yml) builds both once a day f
 
 <br>
 
-### One line
+### As an Omarchy plugin
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ParkerrDev/xscale/master/install.sh | bash
+omarchy plugin add https://github.com/ParkerrDev/xscale --section tray --yes
 ```
 
-It:
+or **Setup › Plugins › Add** with that address. It clones xscale into `~/.config/omarchy/plugins/io.github.parkerrdev.xscale` and puts its button in the bar. Adding it changes nothing else. The button's state:
 
-1. clones xscale into `~/.local/share/xscale`, or updates the copy there;
-2. links the command, Lua modules, post-update hook and Steam's session variable into your home folder, then adds marked blocks to the existing Hyprland config (one at the end, and one before Omarchy's defaults);
-3. runs `xscale install`: downloads xscale's Hyprland and Xwayland, checks them against their release's checksums, and installs them and `xsettingsd` with `sudo pacman`.
+| Button | Means | A click |
+|---|---|---|
+| dimmed | not set up yet | explains setup in a terminal and runs it after a yes |
+| urgent | an update replaced xscale's packages or configuration | the same setup again |
+| dimmed, after setup | xscale's Hyprland is installed but not running yet | its status; log out and back in |
+| plain | X11 apps render at the highest scale and show at their logical size | its status |
+
+If xscale is already set up from another clone, the button uses that one and never repoints it. `omarchy plugin update` brings the plugin's copy up to date.
+
+Setup:
+
+1. links the command, Lua modules, post-update hook and Steam's session variable into your home folder, then adds marked blocks to the existing Hyprland config (one at the end, and one before Omarchy's defaults);
+2. runs `xscale install`: downloads xscale's Hyprland and Xwayland, checks them against their release's checksums, and installs them and `xsettingsd` with `sudo pacman`.
 
 Log out and back in, and X11 apps are drawn at their monitors' scale.
 
@@ -94,9 +106,14 @@ Hyprland plugins are built against the installed Hyprland's headers (hyprpm does
 
 ```bash
 xscale uninstall
+omarchy plugin remove io.github.parkerrdev.xscale   # if it was added as a plugin
 ```
 
-It restores the repository packages and removes xscale's links, marked configuration block and generated settings.
+It restores the repository packages and removes xscale's links, marked configuration blocks and generated settings. Remove the plugin after `xscale uninstall`: with the plugin's copy gone first, the links point nowhere and `xscale uninstall` is gone with them.
+
+### Requirements
+
+Omarchy (Arch) with Hyprland 0.56 or 0.57, `git`, `jq`, `pacman` and `sudo`. Setup installs `xsettingsd` from Arch's repositories. Building a package here, only for a release out less than a day, needs `base-devel`.
 
 </details>
 
