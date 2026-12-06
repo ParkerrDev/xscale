@@ -26,8 +26,8 @@
 # `xscale uninstall` takes all of it back.
 set -euo pipefail
 
-# From a pipe there is no folder beside this script: xscale is cloned first,
-# and its installer reads the terminal, where pacman asks its questions.
+# From a pipe there is no folder beside this script. xscale is cloned, and
+# what it fetched is left to look over and run, never run from here.
 if [ ! -f "$(dirname "$(readlink -f "$0")")/bin/xscale" ]; then
   dest=${XSCALE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/xscale}
   command -v git >/dev/null || { echo "xscale needs git" >&2; exit 1; }
@@ -38,10 +38,8 @@ if [ ! -f "$(dirname "$(readlink -f "$0")")/bin/xscale" ]; then
     echo "Fetching xscale into $dest"
     git clone --quiet https://github.com/ParkerrDev/xscale "$dest"
   fi
-  if (exec </dev/tty) 2>/dev/null; then
-    exec "$dest/install.sh" "$@" </dev/tty
-  fi
-  exec "$dest/install.sh" "$@" </dev/null
+  echo "To set it up: $dest/install.sh"
+  exit 0
 fi
 
 ROOT=$(dirname "$(readlink -f "$0")")
