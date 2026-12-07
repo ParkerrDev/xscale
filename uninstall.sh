@@ -37,7 +37,7 @@ done
 
 rm -rf "$CONFIG/xscale"
 
-if LC_ALL=C pacman -Q hyprland xorg-xwayland 2>/dev/null | grep -qE -- '-[0-9]+\.[0-9]+$'; then
+if grep -qE -- '-[0-9]+\.[0-9]+$' <<<"$(LC_ALL=C pacman -Q hyprland xorg-xwayland 2>/dev/null)"; then
   echo "xscale is unlinked. Its Hyprland and Xwayland are still installed: $ROOT/bin/xscale restore puts Arch's back"
 else
   echo "xscale is unlinked."

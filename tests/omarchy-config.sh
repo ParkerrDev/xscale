@@ -39,7 +39,7 @@ cmp "$config" "$tmp/installed"
 
 if [ "$entry" = hyprland.lua ]; then
   # Run upstream's module path setup and xscale. Other desktop modules need a compositor.
-  grep -B1 -F 'require("default.hypr.omarchy")' "$config" | grep -Fxq -- '-- <<< xscale'
+  grep -Fxq -- '-- <<< xscale' <<<"$(grep -B1 -F 'require("default.hypr.omarchy")' "$config")"
   lua - "$config" "$upstream/default/hypr/monitors.lua" <<'LUA'
 local load_module = require
 function require(name)

@@ -230,7 +230,7 @@ hyprland_scales() {
 installed_origin() {
   if is_ours "$(installed_version "$1")"; then
     echo xscale
-  elif LC_ALL=C pacman -Qi "$1" 2>/dev/null | grep -q '^Packager .*@omarchy\.org'; then
+  elif grep -q '^Packager .*@omarchy\.org' <<<"$(LC_ALL=C pacman -Qi "$1" 2>/dev/null)"; then
     echo Omarchy
   else
     echo Arch

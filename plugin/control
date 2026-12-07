@@ -30,7 +30,7 @@ state() {
     echo repair
   elif ! "$HOME/.local/bin/xscale" check >/dev/null 2>&1; then
     echo repair
-  elif ! hyprctl -j getoption xwayland:scale 2>/dev/null | grep -q '"float"'; then
+  elif ! grep -q '"float"' <<<"$(hyprctl -j getoption xwayland:scale 2>/dev/null)"; then
     echo relogin
   else
     echo ready
