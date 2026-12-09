@@ -47,7 +47,7 @@ No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits th
 
 ### The packages
 
-`xscale recipe` fetches Arch's own recipe for the version Arch has, from Arch's packaging repository, and lays xscale's patch over it (`pkg/`): the patch goes on after Arch's `prepare()`, and the release number becomes Arch's plus `.N`. Nothing else of Arch's recipe changes, the sources' checksums and Xwayland's signature are checked as Arch checks them, and pacman gives Arch's package back at Arch's next release.
+`xscale recipe` fetches Arch's own recipe for the version Arch has, from Arch's packaging repository, and lays xscale's patch over it (`pkg/`): the patch goes on after Arch's `prepare()`, and the release number becomes Arch's plus `.N`. An Omarchy hotfix release that has a dot already, such as `12.1`, gets the digits after it instead (`12.18`), since makepkg takes one dot at most. Nothing else of Arch's recipe changes, the sources' checksums and Xwayland's signature are checked as Arch checks them, and pacman gives Arch's package back at Arch's next release.
 
 Omarchy builds its own Hyprland on some channels, from its own recipe with patches of its own (boot splash hold, pointer and monitor fixes), in its `[omarchy]` repository ahead of Arch's. Where pacman takes Hyprland from there, `xscale recipe` starts from Omarchy's recipe instead: the one in [omacom/omarchy-pkgs](https://github.com/omacom/omarchy-pkgs) at the commit that made that version, with the same patch on after Omarchy's. An Omarchy Hyprland that carries `xwayland:scale` itself needs nothing from xscale and is kept as it is.
 

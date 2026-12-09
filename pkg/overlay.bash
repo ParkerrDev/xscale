@@ -4,7 +4,13 @@
 #
 # The release number is Arch's plus .$_xscale_release, so pacman prefers this
 # build to Arch's of the same version and gives it back at Arch's next release.
-pkgrel+=".$_xscale_release"
+# An Omarchy hotfix has a dot already (12.1), and makepkg takes one at most:
+# the digits go after it (12.18), still between 12.1 and 13.
+if [[ $pkgrel == *.* ]]; then
+  pkgrel+="$_xscale_release"
+else
+  pkgrel+=".$_xscale_release"
+fi
 source+=("$_xscale_patch")
 # one more checksum in each list the recipe keeps: the patch lies beside it
 for _xscale_sums in md5sums sha1sums sha224sums sha256sums sha384sums sha512sums b2sums cksums; do

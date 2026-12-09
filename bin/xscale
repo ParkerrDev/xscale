@@ -197,9 +197,39 @@ installed_version() {
   LC_ALL=C pacman -Q "$1" 2>/dev/null | awk '{ print $2 }'
 }
 
-# xscale's builds have a release number with a dot in it: Arch's plus .N
+# xscale's builds have a release number with a dot in it: Arch's plus .N. An
+# Omarchy hotfix release (12.1) has one too, and Arch's and Omarchy's packages
+# carry their packager, so NAME as installed is xscale's when it has the dot
+# and neither of theirs
 is_ours() {
-  [[ $1 =~ -[0-9]+\.[0-9]+$ ]]
+  [[ $(installed_version "$1") =~ -[0-9]+\.[0-9]+$ ]] &&
+    ! grep -Eq '^Packager .*@(archlinux|omarchy)\.org' <<<"$(LC_ALL=C pacman -Qi "$1" 2>/dev/null)"
+}
+
+# xscale's release of VERSION with RELEASE: .RELEASE after the release number,
+# or the digits of RELEASE after a dotted one (an Omarchy hotfix, 12.1 to
+# 12.18), as pkg/overlay.bash makes it; makepkg takes one dot at most
+ours_version() {
+  if [[ ${1##*-} == *.* ]]; then echo "$1$2"; else echo "$1.$2"; fi
+}
+
+# VERSION without a hotfix's part of the release number: 0.57.2-12.1 to 0.57.2-12
+whole_release() {
+  local rel=${1##*-}
+  echo "${1%-*}-${rel%%.*}"
+}
+
+# The version xscale's NAME VERSION was made from, as ours_version undoes it
+base_version() {
+  local name=$1 have=$2 rel release
+  rel=${have##*-}
+  release=$(overlay_value "$name" release "$have")
+  if [[ $rel == *.*"$release" ]]; then
+    rel=${rel%"$release"}
+    echo "${have%-*}-${rel%.}"
+  else
+    echo "${have%.*}"
+  fi
 }
 
 # The repository pacman installs NAME from: the first that has it
@@ -228,7 +258,7 @@ hyprland_scales() {
 
 # Who built the NAME installed here
 installed_origin() {
-  if is_ours "$(installed_version "$1")"; then
+  if is_ours "$1"; then
     echo xscale
   elif grep -q '^Packager .*@omarchy\.org' <<<"$(LC_ALL=C pacman -Qi "$1" 2>/dev/null)"; then
     echo Omarchy
@@ -244,10 +274,10 @@ in_place() {
   local name=$1 have sync
   have=$(installed_version "$name")
   [ -n "$have" ] || return 1
-  if is_ours "$have"; then
+  if is_ours "$name"; then
     sync=$(arch_version "$name") || return 0
     [ -n "$sync" ] || return 0
-    [ "$(vercmp "$have" "$sync.$(overlay_value "$name" release "$sync")")" -ge 0 ]
+    [ "$(vercmp "$have" "$(ours_version "$sync" "$(overlay_value "$name" release "$sync")")")" -ge 0 ]
     return
   fi
   [ "$name" = hyprland ] && [ "$(installed_origin "$name")" = Omarchy ] && hyprland_scales || return 1
@@ -268,7 +298,7 @@ wanted_version() {
   local arch
   arch=$(arch_version "$1")
   [ -n "$arch" ] || die "pacman knows no $1"
-  echo "$arch.$(overlay_value "$1" release "$arch")"
+  ours_version "$arch" "$(overlay_value "$1" release "$arch")"
 }
 
 cmd_recipe() {
@@ -305,13 +335,13 @@ cmd_recipe() {
     GNUPGHOME=$dir/.gnupg gpg --quiet --batch --import "$dir"/keys/pgp/*.asc 2>/dev/null || true
     GNUPGHOME=$dir/.gnupg gpgconf --kill all 2>/dev/null || true
   fi
-  echo "$version.$(overlay_value "$name" release "$version")"
+  ours_version "$version" "$(overlay_value "$name" release "$version")"
 }
 
 # omarchy_recipe NAME VERSION DIR: Omarchy's recipe for NAME at the commit of
 # omacom/omarchy-pkgs that made VERSION (its pkgver-pkgrel), in DIR
 omarchy_recipe() {
-  local name=$1 version=$2 dir=$3 src=$CACHE/omarchy-pkgs commit='' c recipe log
+  local name=$1 version=$2 dir=$3 src=$CACHE/omarchy-pkgs commit='' pinned='' c recipe log
   if [ -d "$src" ]; then
     log=$(git -C "$src" fetch --quiet origin +master:master 2>&1) || die "cannot update Omarchy's recipes: $log"
   else
@@ -327,10 +357,25 @@ omarchy_recipe() {
       break
     fi
   done
+  # An Omarchy hotfix (pkgrel 12.1) is built from master's recipe with its
+  # pkgrel pinned and committed nowhere: the newest recipe for the same pkgver
+  # of the same or a later release, with that pkgrel
+  if [ -z "$commit" ] && [[ ${version##*-} == *.* ]]; then
+    for c in $(git -C "$src" rev-list --max-count=300 master -- "pkgbuilds/$name/PKGBUILD"); do
+      recipe=$(git -C "$src" show "$c:pkgbuilds/$name/PKGBUILD" 2>/dev/null) || continue
+      if [ "${version%-*}" = "$(recipe_version "$recipe" | sed 's/-[^-]*$//')" ] &&
+        [ "$(vercmp "$(recipe_version "$recipe")" "$(whole_release "$version")")" -ge 0 ]; then
+        commit=$c
+        pinned=${version##*-}
+        break
+      fi
+    done
+  fi
   [ -n "$commit" ] || die "no recipe in Omarchy's repository makes $name $version"
   mkdir -p "$dir"
   git -C "$src" archive "$commit" "pkgbuilds/$name" | tar -x -C "$dir" --strip-components=2
   rm -rf "$dir/.omarchy" "$dir/.SRCINFO"
+  [ -z "$pinned" ] || sed -i "s/^pkgrel=.*/pkgrel=$pinned/" "$dir/PKGBUILD"
   # once Omarchy carries the setting, there is nothing to add
   ! grep -q 'xwayland-scale' "$dir/PKGBUILD" ||
     die "Omarchy's $name $version carries xwayland:scale already: install it as it is"
@@ -422,10 +467,12 @@ cmd_install() {
       echo "xscale: $name $have already supports X11 scaling"
       continue
     fi
-    if is_ours "$have"; then have=${have%.*}; fi
-    # A build for a newer Hyprland than the one here can need newer libraries
-    [ -z "$have" ] || [ "$have" = "${want%.*}" ] ||
-      die "$name is $have here and ${want%.*} in the repositories: update first (omarchy update), then xscale install"
+    if is_ours "$name"; then have=$(base_version "$name" "$have"); fi
+    # A build for a newer Hyprland than the one here can need newer libraries.
+    # An Omarchy hotfix (12.1) is the same release as the one it fixes (12):
+    # pacman keeps xscale's build of 12 over it, so updating cannot bring it.
+    [ -z "$have" ] || [ "$(whole_release "$have")" = "$(whole_release "$(base_version "$name" "$want")")" ] ||
+      die "$name is $have here and $(base_version "$name" "$want") in the repositories: update first (omarchy update), then xscale install"
     file=$(package_file "$name" "$want")
     if [ ! -s "$file" ] && ! fetch_one "$name" "$want"; then
       [ "$build" = yes ] || die "there is no prebuilt $name $want yet; xscale install builds it here"
@@ -462,7 +509,7 @@ cmd_restore() {
   local name targets=()
   rm -f "$STATE/packages"
   for name in "${PACKAGES[@]}"; do
-    if is_ours "$(installed_version "$name")"; then targets+=("$name"); fi
+    if is_ours "$name"; then targets+=("$name"); fi
   done
   if [ "${#targets[@]}" -eq 0 ]; then
     echo "xscale: Arch's Hyprland and Xwayland are in place"
@@ -487,12 +534,12 @@ cmd_status() {
     arch=$(arch_version "$name")
     printf '%-14s %s' "$name" "${have:-not installed}"
     [ -z "$have" ] || printf " (%s's)" "$(installed_origin "$name")"
-    if [ "$name" = hyprland ] && [ -n "$have" ] && ! is_ours "$have"; then
+    if [ "$name" = hyprland ] && [ -n "$have" ] && ! is_ours "$name"; then
       if hyprland_scales; then printf ', with xwayland:scale'; else printf ', without xwayland:scale'; fi
     fi
     # a newer release waits in the repositories
     base=$have
-    if is_ours "$have"; then base=${have%.*}; fi
+    if is_ours "$name"; then base=$(base_version "$name" "$have"); fi
     if [ -n "$arch" ] && [ -n "$have" ] && [ "$(vercmp "$base" "$arch")" -lt 0 ]; then
       printf ', %s has %s' "$(sync_repo "$name")" "$arch"
     fi

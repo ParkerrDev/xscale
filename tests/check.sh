@@ -59,6 +59,17 @@ expect "hyprland " "a patched Hyprland with an older xscale revision"
 export SYNC_hyprland=0.57.2-12 HAVE_hyprland=0.57.2-9.8
 expect "hyprland " "a patched Hyprland behind the edge channel"
 
+# an Omarchy hotfix has a dotted release number of its own
+hyprland no; export HAVE_hyprland=0.57.2-12.1 SYNC_hyprland=0.57.2-12.1 PACKAGER_hyprland="Omarchy <pkgs@omarchy.org>"
+expect "hyprland " "an Omarchy hotfix Hyprland is not xscale's"
+status_has "0.57.2-12.1 (Omarchy's), without xwayland:scale" "status names the hotfix Omarchy's"
+export HAVE_hyprland=0.57.2-12.8 PACKAGER_hyprland="xscale"
+expect "hyprland " "xscale's Hyprland behind an Omarchy hotfix"
+status_has "0.57.2-12.8 (xscale's), omarchy has 0.57.2-12.1" "status names the hotfix"
+export HAVE_hyprland=0.57.2-12.18
+expect "" "xscale's Hyprland for an Omarchy hotfix"
+status_has "0.57.2-12.18 (xscale's)" "status names xscale's hotfix build"
+
 export HAVE_hyprland=0.57.2-2 SYNC_hyprland=0.57.2-2 REPO_hyprland=extra PACKAGER_hyprland="Arch"
 hyprland yes
 expect "hyprland " "Arch's Hyprland, whatever its binary says"
@@ -87,4 +98,16 @@ for release in 0.56.2-4.6 0.57.0-1.8; do
     fail=1
   fi
 done
+# xscale's build of the release an Omarchy hotfix fixes moves to the hotfix's
+export SYNC_hyprland=0.57.2-12.1 REPO_hyprland=omarchy HAVE_hyprland=0.57.2-12.8 PACKAGER_hyprland="xscale"
+rm -f "$XDG_CACHE_HOME/request"
+"$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 || true
+url="https://github.com/$XSCALE_REPO/releases/download/hyprland-omarchy-0.57.2-12.18/SHA256SUMS"
+if grep -Fxq "$url" "$XDG_CACHE_HOME/request"; then
+  echo "ok   installer selects Omarchy's hotfix Hyprland 0.57.2-12.18"
+else
+  cat "$tmp/install.log" >&2
+  echo "FAIL installer requested the wrong release for Omarchy's hotfix"
+  fail=1
+fi
 exit "$fail"
