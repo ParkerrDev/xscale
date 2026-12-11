@@ -1,7 +1,9 @@
 name: packages
 # xscale's Hyprland and Xwayland for the versions Arch has, and xscale's
-# Hyprland for the one Omarchy builds itself on each of its channels: once a
-# day, and whenever the patches or the recipes change. Each is built from the
+# Hyprland for the one Omarchy builds itself on each of its channels: every
+# four hours (GitHub starts a scheduled run hours late, and Omarchy's edge
+# channel can bring a new Hyprland any day), and whenever the patches or the
+# recipes change. A run that finds every release made builds nothing. Each is built from the
 # recipe pacman's version comes from (Arch's, or Omarchy's in omacom/omarchy-pkgs)
 # with xscale's patch (`xscale recipe`), attested, and released as NAME-VERSION
 # (NAME-omarchy-VERSION for Omarchy's recipe) with a SHA256SUMS, which is what
@@ -9,7 +11,7 @@ name: packages
 # published. A channel whose Hyprland is Arch's builds nothing of its own.
 on:
   schedule:
-    - cron: "17 5 * * *"
+    - cron: "17 */4 * * *"
   workflow_dispatch:
   push:
     branches: [master]

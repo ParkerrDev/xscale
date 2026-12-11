@@ -51,7 +51,7 @@ No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits th
 
 Omarchy builds its own Hyprland on some channels, from its own recipe with patches of its own (boot splash hold, pointer and monitor fixes), in its `[omarchy]` repository ahead of Arch's. Where pacman takes Hyprland from there, `xscale recipe` starts from Omarchy's recipe instead: the one in [omacom/omarchy-pkgs](https://github.com/omacom/omarchy-pkgs) at the commit that made that version, with the same patch on after Omarchy's. An Omarchy Hyprland that carries `xwayland:scale` itself needs nothing from xscale and is kept as it is.
 
-The [packages workflow](.github/workflows/packages.yml) builds both once a day for whatever Arch has, and Hyprland for each Omarchy channel (stable, rc, edge) that builds its own, against that channel's snapshot of Arch. It attests them, and releases each as `NAME-VERSION` (`hyprland-omarchy-VERSION` for Omarchy's recipe) with a `SHA256SUMS`. `xscale install` downloads the release for the versions on your system and checks it; for a release Arch put out in the last day, before the workflow has run, it builds the package on your machine instead.
+The [packages workflow](.github/workflows/packages.yml) builds both every four hours for whatever Arch has, and Hyprland for each Omarchy channel (stable, rc, edge) that builds its own, against that channel's snapshot of Arch. It attests them, and releases each as `NAME-VERSION` (`hyprland-omarchy-VERSION` for Omarchy's recipe) with a `SHA256SUMS`. `xscale install` downloads the release for the versions on your system and checks it; for a release out in the last few hours, before the workflow has run, it builds the package on your machine instead.
 
 </details>
 
@@ -113,7 +113,7 @@ It restores the repository packages and removes xscale's links, marked configura
 
 ### Requirements
 
-Omarchy (Arch) with Hyprland 0.56 or 0.57, `git`, `jq`, `pacman` and `sudo`. Setup installs `xsettingsd` from Arch's repositories. Building a package here, only for a release out less than a day, needs `base-devel`.
+Omarchy (Arch) with Hyprland 0.56 or 0.57, `git`, `jq`, `pacman` and `sudo`. Setup installs `xsettingsd` from Arch's repositories. Building a package here, only for a release out in the last few hours, needs `base-devel`.
 
 </details>
 

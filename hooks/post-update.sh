@@ -5,7 +5,7 @@
 # build of the new release back. That is this repository's prebuilt package, a
 # download, with the sudo the update already asked for. When sudo has closed,
 # or there is no prebuilt package for that release yet (this repository builds
-# each within a day), it says what to run instead. It never fails the update.
+# each within hours), it says what to run instead. It never fails the update.
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/xscale
 xscale=$(dirname "$(dirname "$(readlink -f "$0")")")/bin/xscale
 
