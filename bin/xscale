@@ -130,7 +130,7 @@ write_settings() {
     echo "! written by xscale settings for an X11 scale of $scale"
     echo "Xft.dpi: $dpi"
     echo "Xcursor.size: $cursor"
-    [ -n "$theme" ] && echo "Xcursor.theme: $theme"
+    [ -z "$theme" ] || echo "Xcursor.theme: $theme"
   } >"$CONFIG/Xresources"
   {
     echo "# written by xscale settings for an X11 scale of $scale"
@@ -138,10 +138,10 @@ write_settings() {
     echo "Gdk/UnscaledDPI $unscaled"
     echo "Xft/DPI $xft"
     echo "Gtk/CursorThemeSize 24"
-    [ -n "$theme" ] && echo "Gtk/CursorThemeName \"$theme\""
-    [ -n "$icons" ] && echo "Net/IconThemeName \"$icons\""
-    [ -n "$font" ] && echo "Gtk/FontName \"$font\""
-    [ -n "$gtk" ] && echo "Net/ThemeName \"$gtk\""
+    [ -z "$theme" ] || echo "Gtk/CursorThemeName \"$theme\""
+    [ -z "$icons" ] || echo "Net/IconThemeName \"$icons\""
+    [ -z "$font" ] || echo "Gtk/FontName \"$font\""
+    [ -z "$gtk" ] || echo "Net/ThemeName \"$gtk\""
   } >"$CONFIG/xsettingsd.conf"
 }
 

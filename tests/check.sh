@@ -126,12 +126,16 @@ printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/xrdb"
 cp "$tmp/bin/xrdb" "$tmp/bin/systemctl"
 cp "$tmp/bin/xrdb" "$tmp/bin/dbus-update-activation-environment"
 cp "$tmp/bin/xrdb" "$tmp/bin/xsettingsd"
-chmod +x "$tmp/bin/hyprctl" "$tmp/bin/xrdb" "$tmp/bin/systemctl" "$tmp/bin/dbus-update-activation-environment" "$tmp/bin/xsettingsd"
+# no themes to copy: settings are written without them
+cp "$tmp/bin/xrdb" "$tmp/bin/gsettings"
+chmod +x "$tmp/bin/hyprctl" "$tmp/bin/xrdb" "$tmp/bin/systemctl" "$tmp/bin/dbus-update-activation-environment" "$tmp/bin/xsettingsd" "$tmp/bin/gsettings"
 settings_has() { # settings_has GDK_SCALE TEXT WHAT
   local scale=(-u GDK_SCALE)
   [ -z "$1" ] || scale=("GDK_SCALE=$1")
-  env "${scale[@]}" DISPLAY=:99 XDG_RUNTIME_DIR="$tmp" "$root/bin/xscale" settings >/dev/null 2>&1 || true
-  if grep -qxF -- "$2" "$XDG_CONFIG_HOME/xscale/xsettingsd.conf" 2>/dev/null; then
+  if ! env -u XCURSOR_THEME "${scale[@]}" DISPLAY=:99 XDG_RUNTIME_DIR="$tmp" "$root/bin/xscale" settings >"$tmp/settings.log" 2>&1; then
+    echo "FAIL xscale settings failed: $(cat "$tmp/settings.log")"
+    fail=1
+  elif grep -qxF -- "$2" "$XDG_CONFIG_HOME/xscale/xsettingsd.conf" 2>/dev/null; then
     echo "ok   $3"
   else
     echo "FAIL $3: no '$2' in: $(cat "$XDG_CONFIG_HOME/xscale/xsettingsd.conf" 2>/dev/null)"
