@@ -110,4 +110,42 @@ else
   echo "FAIL installer requested the wrong release for Omarchy's hotfix"
   fail=1
 fi
+
+# `xscale settings` on a Hyprland at 1.6 without xwayland:scale, under
+# force_zero_scaling: X11 apps render at 1.6. GTK takes Xft/DPI as it is on
+# top of a GDK_SCALE in the session, so with one its Xft/DPI is divided by it.
+cat >"$tmp/bin/hyprctl" <<'SH'
+#!/bin/bash
+case "$1 $2 $3" in
+  "monitors -j "*) echo '[{"scale":1.6},{"scale":1}]' ;;
+  "getoption xwayland:force_zero_scaling "*) echo '{"bool":true}' ;;
+  "getoption "*) echo 'no such option'; exit 1 ;;
+esac
+SH
+printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/xrdb"
+cp "$tmp/bin/xrdb" "$tmp/bin/systemctl"
+cp "$tmp/bin/xrdb" "$tmp/bin/dbus-update-activation-environment"
+cp "$tmp/bin/xrdb" "$tmp/bin/xsettingsd"
+chmod +x "$tmp/bin/hyprctl" "$tmp/bin/xrdb" "$tmp/bin/systemctl" "$tmp/bin/dbus-update-activation-environment" "$tmp/bin/xsettingsd"
+settings_has() { # settings_has GDK_SCALE TEXT WHAT
+  local scale=(-u GDK_SCALE)
+  [ -z "$1" ] || scale=("GDK_SCALE=$1")
+  env "${scale[@]}" DISPLAY=:99 XDG_RUNTIME_DIR="$tmp" "$root/bin/xscale" settings >/dev/null 2>&1 || true
+  if grep -qxF -- "$2" "$XDG_CONFIG_HOME/xscale/xsettingsd.conf" 2>/dev/null; then
+    echo "ok   $3"
+  else
+    echo "FAIL $3: no '$2' in: $(cat "$XDG_CONFIG_HOME/xscale/xsettingsd.conf" 2>/dev/null)"
+    fail=1
+  fi
+}
+settings_has "" "Xft/DPI 157696" "settings without GDK_SCALE give GTK the whole scale in Xft/DPI"
+settings_has "" "Gdk/WindowScalingFactor 1" "settings without GDK_SCALE give GTK the whole part of 1.6"
+settings_has 2 "Xft/DPI 78643" "settings under Omarchy's GDK_SCALE=2 divide Xft/DPI by it"
+settings_has 2 "Gdk/WindowScalingFactor 2" "settings under GDK_SCALE=2 give GTK that scale"
+if grep -qxF "Xft.dpi: 154" "$XDG_CONFIG_HOME/xscale/Xresources"; then
+  echo "ok   the X resources keep the whole scale for toolkits without GDK_SCALE"
+else
+  echo "FAIL the X resources lost the whole scale"
+  fail=1
+fi
 exit "$fail"

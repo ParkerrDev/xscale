@@ -43,7 +43,7 @@ Changing either `xwayland:scale` or `xwayland:force_zero_scaling` refreshes the 
 
 ### The toolkits
 
-No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits the scale through the X resources (`Xft.dpi`, `Xcursor.size`) and XSETTINGS (GTK's scale, font, icon and cursor theme, copied from the Wayland side), and Steam through its own variable, which reaches the whole session through uwsm. Omarchy's own `GDK_SCALE` is left out of the session while xscale's Hyprland runs ([hypr/xscale-early.lua](hypr/xscale-early.lua), loaded before Omarchy's defaults): on top of those settings GTK and Steam would count the scale twice and come out at twice their size. A `GDK_SCALE` you set yourself in `~/.config/hypr` still applies.
+No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits the scale through the X resources (`Xft.dpi`, `Xcursor.size`) and XSETTINGS (GTK's scale, font, icon and cursor theme, copied from the Wayland side), and Steam through its own variable, which reaches the whole session through uwsm. Omarchy's own `GDK_SCALE` is left out of the session while xscale's Hyprland runs ([hypr/xscale-early.lua](hypr/xscale-early.lua), loaded before Omarchy's defaults): on top of those settings GTK and Steam would count the scale twice and come out at twice their size. A `GDK_SCALE` you set yourself in `~/.config/hypr` still applies, and so does Omarchy's while a Hyprland without `xwayland:scale` runs: either way GTK is given that scale and a DPI divided by it, so its text comes out at the X11 scale and not at both multiplied.
 
 ### The packages
 

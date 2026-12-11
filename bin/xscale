@@ -104,11 +104,20 @@ gsetting() {
 }
 
 write_settings() {
-  local scale=$1 gdk dpi unscaled cursor theme icons font gtk
+  local scale=$1 gdk dpi unscaled xft cursor theme icons font gtk
   # GTK only scales by whole numbers: a fractional scale leaves GTK at the
   # whole part and scales its text by the rest
   gdk=$(awk -v s="$scale" 'BEGIN { v = int(s + 0.001); print (v < 1 ? 1 : v) }')
   dpi=$(awk -v s="$scale" 'BEGIN { printf "%d", 96 * s + 0.5 }')
+  xft=$((dpi * 1024))
+  # A GDK_SCALE in the session fixes GTK's scale, and GTK then takes Xft/DPI
+  # as it is, on top of it (Chromium multiplies the two as well): Omarchy's,
+  # while a Hyprland without xwayland:scale runs, or one set by hand. Its text
+  # comes out at the X11 scale only with Xft/DPI divided by GDK_SCALE.
+  if [[ ${GDK_SCALE:-} =~ ^[1-9][0-9]?$ ]]; then
+    gdk=$GDK_SCALE
+    xft=$(awk -v s="$scale" -v g="$gdk" 'BEGIN { printf "%d", 96 * 1024 * s / g + 0.5 }')
+  fi
   unscaled=$(awk -v s="$scale" -v g="$gdk" 'BEGIN { printf "%d", 96 * 1024 * s / g + 0.5 }')
   cursor=$(awk -v s="$scale" 'BEGIN { printf "%d", 24 * s + 0.5 }')
   theme=${XCURSOR_THEME:-$(gsetting cursor-theme)}
@@ -127,7 +136,7 @@ write_settings() {
     echo "# written by xscale settings for an X11 scale of $scale"
     echo "Gdk/WindowScalingFactor $gdk"
     echo "Gdk/UnscaledDPI $unscaled"
-    echo "Xft/DPI $((dpi * 1024))"
+    echo "Xft/DPI $xft"
     echo "Gtk/CursorThemeSize 24"
     [ -n "$theme" ] && echo "Gtk/CursorThemeName \"$theme\""
     [ -n "$icons" ] && echo "Net/IconThemeName \"$icons\""
