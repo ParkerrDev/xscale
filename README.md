@@ -51,7 +51,9 @@ No toolkit needs a patch. At every login `xscale settings` tells X11 toolkits th
 
 Omarchy builds its own Hyprland on some channels, from its own recipe with patches of its own (boot splash hold, pointer and monitor fixes), in its `[omarchy]` repository ahead of Arch's. Where pacman takes Hyprland from there, `xscale recipe` starts from Omarchy's recipe instead: the one in [omacom/omarchy-pkgs](https://github.com/omacom/omarchy-pkgs) at the commit that made that version, with the same patch on after Omarchy's. An Omarchy Hyprland that carries `xwayland:scale` itself needs nothing from xscale and is kept as it is.
 
-The [packages workflow](.github/workflows/packages.yml) builds both every four hours for whatever Arch has, and Hyprland for each Omarchy channel (stable, rc, edge) that builds its own, against that channel's snapshot of Arch. It attests them, and releases each as `NAME-VERSION` (`hyprland-omarchy-VERSION` for Omarchy's recipe) with a `SHA256SUMS`. `xscale install` downloads the release for the versions on your system and checks it; for a release out in the last few hours, before the workflow has run, it builds the package on your machine instead.
+The [packages workflow](.github/workflows/packages.yml) checks Arch and Omarchy stable, rc and edge every four hours. Local and hosted builds fetch the full commit listed for the repository, package and version in [recipes.lock](pkg/recipes.lock). They check the commit and package version before running makepkg. A new upstream version needs a reviewed pin. If no pin exists, update xscale before building.
+
+Before installation, xscale copies each downloaded or cached package into a private directory and verifies it against [packages.lock](pkg/packages.lock). For releases newer than that file, it requires an authenticated GitHub CLI (`github-cli`) and verifies the exact filename and digest against an attestation from this repository's packages workflow on master. If verification fails, installation stops. The release's SHA256SUMS is provided for manual checks. Local builds use separate output directories.
 
 </details>
 
@@ -82,7 +84,7 @@ If xscale is already set up from another clone, the button uses that one and nev
 Setup:
 
 1. links the command, Lua modules, post-update hook and Steam's session variable into your home folder, then adds marked blocks to the existing Hyprland config (one at the end, and one before Omarchy's defaults);
-2. runs `xscale install`: downloads xscale's Hyprland and Xwayland, checks them against their release's checksums, and installs them and `xsettingsd` with `sudo pacman`.
+2. runs `xscale install`: downloads xscale's Hyprland and Xwayland, authenticates them as described above, and installs them and `xsettingsd` with `sudo pacman`.
 
 Log out and back in, and X11 apps are drawn at their monitors' scale.
 

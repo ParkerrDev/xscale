@@ -51,8 +51,8 @@ Setup runs $dir/install.sh, which:
     session variable into your home folder, and adds two marked blocks to
     ~/.config/hypr/hyprland.lua
   - installs xscale's Hyprland and Xwayland with sudo pacman -U, from this
-    repository's checksummed releases (or builds them here when a release is
-    not out yet)
+    repository's verified releases (or builds them here from pinned recipes
+    when a release is not out yet)
 
 xscale uninstall takes all of it back. Log out and back in afterwards.
 PLAN

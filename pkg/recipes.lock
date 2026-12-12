@@ -1,0 +1,7 @@
+# source package version commit
+arch xorg-xwayland 24.1.15-1 ada9131aab9753ddf3f67fdb3f77065804d7102a
+arch hyprland 0.57.2-2 795e22d3b88a69bbaec13070815eefeb7e738184
+arch hyprland 0.57.2-4 f320c1080757db75bcbbabb00b29df0ecce6a14a
+omarchy hyprland 0.57.2-12 91555291e2c70c08cfe1d8d323fcc152924cfba7
+omarchy hyprland 0.57.2-12.1 12f99ab56e47c36cd8dad7a66eb69e1a8f438fe9
+omarchy hyprland 0.57.2-18 12f99ab56e47c36cd8dad7a66eb69e1a8f438fe9

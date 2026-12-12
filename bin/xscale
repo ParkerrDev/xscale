@@ -311,7 +311,7 @@ wanted_version() {
 }
 
 cmd_recipe() {
-  local name=${1:-} dir=${2:-} version log patch
+  local name=${1:-} dir=${2:-} version patch
   case $name in
     hyprland|xorg-xwayland) ;;
     *) die "recipe: hyprland or xorg-xwayland" ;;
@@ -321,17 +321,7 @@ cmd_recipe() {
   [ ! -e "$dir" ] || [ -f "$dir/PKGBUILD" ] || [ -z "$(ls -A "$dir")" ] || die "$dir holds something other than a recipe"
   version=$(arch_version "$name")
   [ -n "$version" ] || die "pacman knows no $name"
-  rm -rf "$dir"
-  if [ "$(recipe_source "$name")" = omarchy ]; then
-    omarchy_recipe "$name" "$version" "$dir"
-  else
-    # Arch tags each release in the package's own repository; an epoch's
-    # colon becomes a dash
-    log=$(git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${version/:/-}" \
-      "https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git" "$dir" 2>&1) ||
-      die "cannot fetch Arch's recipe for $name $version: $log"
-    rm -rf "$dir/.git" "$dir/.SRCINFO"
-  fi
+  pinned_recipe "$name" "$version" "$dir"
   { echo; cat "$ROOT/pkg/$name/overlay.bash" "$ROOT/pkg/overlay.bash"; } >>"$dir/PKGBUILD"
   # every patch the overlay may pick; it picks by the version it builds
   for patch in $(overlay_value "$name" patches "$version"); do
@@ -347,48 +337,38 @@ cmd_recipe() {
   ours_version "$version" "$(overlay_value "$name" release "$version")"
 }
 
-# omarchy_recipe NAME VERSION DIR: Omarchy's recipe for NAME at the commit of
-# omacom/omarchy-pkgs that made VERSION (its pkgver-pkgrel), in DIR
-omarchy_recipe() {
-  local name=$1 version=$2 dir=$3 src=$CACHE/omarchy-pkgs commit='' pinned='' c recipe log
-  if [ -d "$src" ]; then
-    log=$(git -C "$src" fetch --quiet origin +master:master 2>&1) || die "cannot update Omarchy's recipes: $log"
-  else
-    mkdir -p "$CACHE"
-    log=$(git clone --quiet --bare --filter=blob:none --single-branch --branch master \
-      "$OMARCHY_PKGS" "$src" 2>&1) || die "cannot fetch Omarchy's recipes: $log"
+# Fetch just the reviewed commit in a fresh repository. Never source the
+# PKGBUILD to identify it, or search a mutable branch for a matching version.
+pinned_recipe() (
+  local name=$1 version=$2 dir=$3 source commit url tree repo
+  source=$(recipe_source "$name")
+  commit=$(awk -v s="$source" -v n="$name" -v v="$version" \
+    '$1 == s && $2 == n && $3 == v {print $4}' "$ROOT/pkg/recipes.lock")
+  [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "no unique reviewed recipe for $source $name $version; update xscale"
+  url="https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git"
+  tree=$commit
+  if [ "$source" = omarchy ]; then
+    url=$OMARCHY_PKGS
+    tree=$commit:pkgbuilds/$name
   fi
-  # the newest commit whose recipe makes that version; a few hundred at most
-  for c in $(git -C "$src" rev-list --max-count=300 master -- "pkgbuilds/$name/PKGBUILD"); do
-    recipe=$(git -C "$src" show "$c:pkgbuilds/$name/PKGBUILD" 2>/dev/null) || continue
-    if [ "$(recipe_version "$recipe")" = "$version" ]; then
-      commit=$c
-      break
-    fi
-  done
-  # An Omarchy hotfix (pkgrel 12.1) is built from master's recipe with its
-  # pkgrel pinned and committed nowhere: the newest recipe for the same pkgver
-  # of the same or a later release, with that pkgrel
-  if [ -z "$commit" ] && [[ ${version##*-} == *.* ]]; then
-    for c in $(git -C "$src" rev-list --max-count=300 master -- "pkgbuilds/$name/PKGBUILD"); do
-      recipe=$(git -C "$src" show "$c:pkgbuilds/$name/PKGBUILD" 2>/dev/null) || continue
-      if [ "${version%-*}" = "$(recipe_version "$recipe" | sed 's/-[^-]*$//')" ] &&
-        [ "$(vercmp "$(recipe_version "$recipe")" "$(whole_release "$version")")" -ge 0 ]; then
-        commit=$c
-        pinned=${version##*-}
-        break
-      fi
-    done
-  fi
-  [ -n "$commit" ] || die "no recipe in Omarchy's repository makes $name $version"
+  repo=$(mktemp -d)
+  trap 'rm -rf "$repo"' EXIT
+  git init -q --bare "$repo"
+  git -C "$repo" -c fetch.fsckObjects=true fetch -q --no-tags --depth=1 "$url" "$commit"
+  [ "$(git -C "$repo" rev-parse 'FETCH_HEAD^{commit}')" = "$commit" ] || die "unexpected recipe revision"
+  rm -rf "$dir"
   mkdir -p "$dir"
-  git -C "$src" archive "$commit" "pkgbuilds/$name" | tar -x -C "$dir" --strip-components=2
+  git -C "$repo" archive "$tree" | tar -x -C "$dir"
   rm -rf "$dir/.omarchy" "$dir/.SRCINFO"
-  [ -z "$pinned" ] || sed -i "s/^pkgrel=.*/pkgrel=$pinned/" "$dir/PKGBUILD"
-  # once Omarchy carries the setting, there is nothing to add
-  ! grep -q 'xwayland-scale' "$dir/PKGBUILD" ||
-    die "Omarchy's $name $version carries xwayland:scale already: install it as it is"
-}
+  if [ "$source" = omarchy ]; then
+    # The dotted hotfix has no upstream commit of its own.
+    if [[ ${version##*-} == *.* ]]; then
+      sed -i "s/^pkgrel=.*/pkgrel=${version##*-}/" "$dir/PKGBUILD"
+    fi
+    ! grep -q 'xwayland-scale' "$dir/PKGBUILD" || die "Omarchy already includes xwayland:scale"
+  fi
+  [ "$(recipe_version "$(cat "$dir/PKGBUILD")")" = "$version" ] || die "recipe version mismatch for $name $version"
+)
 
 # The version a PKGBUILD's text makes: [epoch:]pkgver-pkgrel
 recipe_version() {
@@ -405,28 +385,48 @@ package_file() {
   echo "$CACHE/packages/$tag/$1-$2-$(uname -m).pkg.tar.zst"
 }
 
-# fetch NAME VERSION: xscale's NAME from this repository's release
-# NAME-VERSION, checked against the release's SHA256SUMS. Fails when there is
-# no such release (yet).
-fetch_one() {
-  local name=$1 want=$2 file out url
-  file=$(package_file "$name" "$want")
+# Authenticate the exact release and filename independently of SHA256SUMS.
+# A new release can also be verified against the publishing workflow.
+verify_package() {
+  local file=$1 tag=$2 name=$3 pin digest
+  digest=$(sha256sum < "$file") || die "cannot hash $name"
+  digest=${digest%% *}
+  pin=$(awk -v tag="$tag" -v name="$name" '$1 == tag && $2 == name {print $3}' "$ROOT/pkg/packages.lock") || die "cannot read package pins"
+  if [ -n "$pin" ]; then
+    [ "$pin" = "$digest" ] || die "package digest mismatch for $tag"
+  else
+    command -v gh >/dev/null || die "update xscale or install github-cli to verify $tag"
+    gh attestation verify "$file" -R ParkerrDev/xscale --source-ref refs/heads/master \
+      --signer-workflow ParkerrDev/xscale/.github/workflows/packages.yml --format json |
+      jq -e --arg name "$name" --arg digest "$digest" \
+        'any(.[].verificationResult.statement.subject[]; .name == $name and .digest.sha256 == $digest)' >/dev/null ||
+      die "cannot authenticate $tag with the xscale packages workflow"
+  fi
+}
+
+# Authenticate before populating the cache. Install only the private copy.
+stage_package() {
+  local file=$1 out tag name dest
   out=$(dirname "$file")
-  url=https://github.com/$REPO/releases/download/$(release_tag "$name" "$want" "$(recipe_source "$name")")
-  mkdir -p "$out"
-  curl -fsSL --max-time 30 -o "$out/SHA256SUMS" "$url/SHA256SUMS" 2>/dev/null || return 1
-  grep -q "  ${file##*/}\$" "$out/SHA256SUMS" || return 1
-  echo "xscale: downloading ${file##*/}"
-  curl -fL --max-time 900 --progress-bar -o "$file.part" "$url/${file##*/}" || return 1
-  (cd "$out" && grep "  ${file##*/}\$" SHA256SUMS | sed 's/$/.part/' | sha256sum --check --quiet) ||
-    die "${file##*/} does not match the checksum its release gives"
-  mv "$file.part" "$file"
+  tag=${out##*/}
+  name=${file##*/}
+  dest=$stage/$name
+  if [ -s "$file" ]; then
+    cp -- "$file" "$dest" || die "cannot stage $name"
+    verify_package "$dest" "$tag" "$name"
+  else
+    mkdir -p "$out" || die "cannot create $out"
+    echo "xscale: downloading $name"
+    curl -fL --max-time 900 --progress-bar -o "$dest" \
+      "https://github.com/$REPO/releases/download/$tag/$name" || return 1
+    verify_package "$dest" "$tag" "$name"
+    cp -T --remove-destination -- "$dest" "$file" || die "cannot cache $name"
+  fi
 }
 
 # build NAME VERSION: xscale's NAME built here, from cmd_recipe
 build_one() {
-  local name=$1 want=$2 dir=$CACHE/build/$1 file missing
-  file=$(package_file "$name" "$want")
+  local name=$1 want=$2 dir=$CACHE/build/$1 file=$3 missing
   command -v makepkg >/dev/null || die "building needs makepkg (sudo pacman -S --needed base-devel)"
   cmd_recipe "$name" "$dir" >/dev/null
   missing=$(cd "$dir" && makepkg --printsrcinfo | awk '$1 ~ /^(make|check)?depends$/ { print $3 }' | xargs pacman -T | sed 's/[<>=].*//' || true)
@@ -446,16 +446,19 @@ build_one() {
 }
 
 cmd_build() {
-  local name want
+  local name want file
   for name in "${PACKAGES[@]}"; do
     want=$(wanted_version "$name")
-    build_one "$name" "$want"
-    package_file "$name" "$want"
+    file=$CACHE/local/$name-$want-$(uname -m).pkg.tar.zst
+    build_one "$name" "$want" "$file"
+    echo "$file"
   done
 }
 
 cmd_install() {
   local build=yes confirm=() name want have file files=()
+  stage=$(mktemp -d)
+  trap 'rm -rf "$stage"' EXIT
   while [ $# -gt 0 ]; do
     case $1 in
       --no-build) build=no ;;
@@ -483,12 +486,12 @@ cmd_install() {
     [ -z "$have" ] || [ "$(whole_release "$have")" = "$(whole_release "$(base_version "$name" "$want")")" ] ||
       die "$name is $have here and $(base_version "$name" "$want") in the repositories: update first (omarchy update), then xscale install"
     file=$(package_file "$name" "$want")
-    if [ ! -s "$file" ] && ! fetch_one "$name" "$want"; then
+    if ! stage_package "$file"; then
       [ "$build" = yes ] || die "there is no prebuilt $name $want yet; xscale install builds it here"
       echo "xscale: there is no prebuilt $name $want yet, so it is built here"
-      build_one "$name" "$want"
+      build_one "$name" "$want" "$stage/${file##*/}"
     fi
-    files+=("$file")
+    files+=("$stage/${file##*/}")
   done
   # X11 GTK apps learn their scale from XSETTINGS
   if ! pacman -T xsettingsd >/dev/null; then

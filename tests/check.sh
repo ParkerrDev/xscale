@@ -89,7 +89,7 @@ for release in 0.56.2-4.6 0.57.0-1.8; do
   export HAVE_hyprland=${release%.*} SYNC_hyprland=${release%.*}
   rm -f "$XDG_CACHE_HOME/request"
   "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 || true
-  url="https://github.com/$XSCALE_REPO/releases/download/hyprland-$release/SHA256SUMS"
+  url="https://github.com/$XSCALE_REPO/releases/download/hyprland-$release/hyprland-$release-$(uname -m).pkg.tar.zst"
   if grep -Fxq "$url" "$XDG_CACHE_HOME/request"; then
     echo "ok   installer selects Hyprland $release"
   else
@@ -102,13 +102,69 @@ done
 export SYNC_hyprland=0.57.2-12.1 REPO_hyprland=omarchy HAVE_hyprland=0.57.2-12.8 PACKAGER_hyprland="xscale"
 rm -f "$XDG_CACHE_HOME/request"
 "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 || true
-url="https://github.com/$XSCALE_REPO/releases/download/hyprland-omarchy-0.57.2-12.18/SHA256SUMS"
+url="https://github.com/$XSCALE_REPO/releases/download/hyprland-omarchy-0.57.2-12.18/hyprland-0.57.2-12.18-$(uname -m).pkg.tar.zst"
 if grep -Fxq "$url" "$XDG_CACHE_HOME/request"; then
   echo "ok   installer selects Omarchy's hotfix Hyprland 0.57.2-12.18"
 else
   cat "$tmp/install.log" >&2
   echo "FAIL installer requested the wrong release for Omarchy's hotfix"
   fail=1
+fi
+
+# No real elevation or remote verification in these tests.
+cat >"$tmp/bin/sudo" <<'SH'
+#!/bin/bash
+echo "$*" >>"$XDG_CACHE_HOME/privileged"
+SH
+cat >"$tmp/bin/gh" <<'SH'
+#!/bin/bash
+exit 1
+SH
+cat >"$tmp/bin/curl" <<'SH'
+#!/bin/bash
+while [ "$#" -gt 1 ]; do
+  if [ "$1" = -o ]; then printf 'forged' >"$2"; exit 0; fi
+  shift
+done
+exit 1
+SH
+chmod +x "$tmp/bin/"{sudo,gh,curl}
+for origin in download cache; do
+  if [ "$origin" = cache ]; then
+    cache=$XDG_CACHE_HOME/xscale/packages/hyprland-omarchy-0.57.2-12.18
+    mkdir -p "$cache"
+    printf 'forged' >"$cache/hyprland-0.57.2-12.18-$(uname -m).pkg.tar.zst"
+  fi
+  if "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 ||
+    ! grep -q 'package digest mismatch' "$tmp/install.log" || [ -e "$XDG_CACHE_HOME/privileged" ]; then
+    echo "FAIL $origin accepted a forged package"
+    fail=1
+  else
+    echo "ok   $origin rejects a forged package before sudo"
+  fi
+done
+
+# Unknown recipes must stop before git or makepkg. A remote with a matching
+# version but different contents cannot substitute its own revision.
+export SYNC_hyprland=0.57.2-999
+if "$root/bin/xscale" recipe hyprland "$tmp/unknown" >"$tmp/recipe.log" 2>&1 ||
+  ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
+  echo "FAIL unpinned recipe"
+  fail=1
+else
+  echo "ok   unknown recipe rejected"
+fi
+export XSCALE_OMARCHY_PKGS=$tmp/remote SYNC_hyprland=0.57.2-18
+git init -q -b master "$XSCALE_OMARCHY_PKGS"
+mkdir -p "$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland"
+printf 'pkgver=0.57.2\npkgrel=18\n' >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/PKGBUILD"
+git -C "$XSCALE_OMARCHY_PKGS" add pkgbuilds
+git -C "$XSCALE_OMARCHY_PKGS" -c user.name=fixture -c user.email=fixture@example.org commit -qm fixture
+if "$root/bin/xscale" recipe hyprland "$tmp/wrong" >"$tmp/recipe.log" 2>&1 || [ -e "$tmp/wrong/PKGBUILD" ]; then
+  echo "FAIL substituted recipe"
+  fail=1
+else
+  echo "ok   a matching version cannot substitute for a pinned commit"
 fi
 
 # `xscale settings` on a Hyprland at 1.6 without xwayland:scale, under

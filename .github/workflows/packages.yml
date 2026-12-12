@@ -118,7 +118,7 @@ jobs:
             if gh release create "$tag" /tmp/out/*.pkg.tar.zst /tmp/out/SHA256SUMS \
               -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
               --title "${tag%-"$version"} $version" \
-              --notes "xscale's $NAME for $from $NAME ${version%.*}: $from own recipe with xscale's patch, built by the packages workflow. \`xscale install\` downloads it and checks it against SHA256SUMS. \`gh attestation verify FILE -R $GITHUB_REPOSITORY\` shows which run of this repository built it."; then
+              --notes "xscale's $NAME for $from $NAME ${version%.*}: $from own recipe with xscale's patch, built by the packages workflow. \`xscale install\` authenticates downloads and cache hits using pinned digests or workflow attestations. \`gh attestation verify FILE -R $GITHUB_REPOSITORY\` shows which run of this repository built it."; then
               exit 0
             fi
             # Another channel can publish the same tag while this job is building.
