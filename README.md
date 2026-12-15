@@ -1,14 +1,10 @@
 # xscale
 
-**X11 apps on Hyprland, as sharp as Wayland apps and the same size, on every monitor.**
+Move an X11 window from a laptop at 1.6× scaling to a monitor at 1×. With xscale, it stays sharp and matches the size of the same app on Wayland.
 
-X11 has one coordinate space and one DPI for all its clients, so under Wayland an X11 app cannot be told "this monitor is 1.6 and that one is 1". Hyprland leaves two bad choices: X11 apps render at 1 and are enlarged (blurry), or `force_zero_scaling` shows them pixel for pixel (small, as Omarchy ships it) and every toolkit is told a scale by hand (`GDK_SCALE`, `Xft.dpi`, `--ozone-platform`, `STEAM_FORCE_DESKTOPUI_SCALING`), right on one monitor and wrong on the others. xscale fixes it where it breaks: in the protocol between Hyprland and Xwayland, in Xwayland, and in Hyprland. X11 apps render at the highest monitor's scale and each window is shown at its logical size, like a HiDPI Wayland window: pixel for pixel on that monitor, cleanly downscaled on the others, never enlarged.
+[![The same X11 window moves between two displays with stock scaling and with xscale](assets/preview.webp)](https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4)
 
-<p align="center">
-  <img src="assets/preview.webp" alt="Side by side, an X11 app dragged from a laptop at scale 1.6 up to a monitor at scale 1: small and cut off, blurry, or too big as Omarchy and Hyprland ship, sharp and the size of the Wayland app with xscale" width="960">
-  <br>
-  <a href="https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4">The whole video</a> (34 seconds, 1440p)
-</p>
+[Watch the 34-second comparison in 1440p](https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4)
 
 | X11 apps | On a monitor at 1.6 | On a monitor at 1 |
 |---|---|---|
@@ -26,12 +22,12 @@ Then click the new button in the bar's tray to set it up.
 > For Omarchy with Hyprland 0.56 or 0.57. The plugin needs Omarchy 4.5 or newer; on older Omarchy, install [by hand](#by-hand). Setup supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks before changing anything, then asks for sudo to install the patched packages. Log out and back in to use them.
 > `xscale uninstall` puts Arch's back and takes the rest away.
 
----
-
 <details>
 <summary><b>How it works</b></summary>
 
-<br>
+X11 gives its clients a single coordinate space and DPI. Hyprland normally enlarges an app drawn at 1×, which blurs it. Omarchy uses `force_zero_scaling`, so the app stays sharp but can look tiny. Per-app overrides such as `GDK_SCALE`, `Xft.dpi`, `--ozone-platform` and `STEAM_FORCE_DESKTOPUI_SCALING` fit only one monitor at a time.
+
+xscale renders at the highest display scale, rounding up by default. Hyprland then draws the window at its logical size on each output, downsampling where needed.
 
 ### Three parts
 
@@ -57,12 +53,8 @@ Before installation, xscale copies each downloaded or cached package into a priv
 
 </details>
 
----
-
 <details>
 <summary><b>Installation</b></summary>
-
-<br>
 
 ### As an Omarchy plugin
 
@@ -119,12 +111,8 @@ Omarchy (Arch) with Hyprland 0.56 or 0.57, `git`, `jq`, `pacman` and `sudo`. Set
 
 </details>
 
----
-
 <details>
 <summary><b>Commands</b></summary>
-
-<br>
 
 ```
 xscale status              what is installed, and what the running session does
@@ -141,12 +129,8 @@ xscale recipe NAME DIR     Arch's (or Omarchy's) recipe for NAME with xscale's p
 
 </details>
 
----
-
 <details>
 <summary><b>Configuration</b></summary>
-
-<br>
 
 The scale is `scale` in `hypr/xscale.lua`, or `xwayland:scale` in `hypr/xscale.conf` for Hyprlang sessions.
 
@@ -160,12 +144,8 @@ Some X11 apps draw at 1x whatever they are told (Steam's updater, old Xlib and S
 
 </details>
 
----
-
 <details>
 <summary><b>Results</b></summary>
-
-<br>
 
 The original 0.56 measurements used a nested Hyprland with a monitor at 1.6 and a second at 1, with `tools/xprobe.c`, an X11 window for measuring sharpness, the pointer and the cursor:
 
@@ -185,23 +165,15 @@ These 0.57.1 checks cover geometry, input and live rule changes; the checkerboar
 
 </details>
 
----
-
 <details>
 <summary><b>Upstream</b></summary>
-
-<br>
 
 The change is written to go into wayland-protocols, Xwayland and Hyprland, so that one day none of this is needed. [upstream/](upstream/README.md) has each part rebased on its project's main branch and built there, with the text of each merge request. None has been submitted yet. The Hyprland half, without the protocol part, is proposed for Omarchy's own Hyprland in [omacom/omarchy-pkgs#1757](https://github.com/omacom/omarchy-pkgs/pull/1757).
 
 </details>
 
----
-
 <details>
 <summary><b>Limits</b></summary>
-
-<br>
 
 - **One scale for all X11 apps.** That is X11's own limit. On monitors below the highest scale, X11 windows are downscaled from it: sharp, at some extra GPU work.
 - **Arch's releases.** When a new Hyprland or Xwayland changes the code a patch touches, the patch has to be refreshed before that release can be built. The checks workflow tries both patches on Arch's recipes every day, so it shows first here. Until then Arch's packages stay, and X11 apps are scaled the old way.
@@ -209,12 +181,8 @@ The change is written to go into wayland-protocols, Xwayland and Hyprland, so th
 
 </details>
 
----
-
 <details>
 <summary><b>Files</b></summary>
-
-<br>
 
 ```
 bin/xscale            status, check, install, restore, uninstall, settings, build, recipe
@@ -230,12 +198,8 @@ upstream/             the change as each project takes it
 
 </details>
 
----
-
 <details>
 <summary><b>License</b></summary>
-
-<br>
 
 MIT, see [LICENSE](LICENSE). The patches are offered to each project under its own license: Hyprland's BSD 3-Clause, and the MIT-style licenses of the X server and wayland-protocols. The recipes the packages are built from are Arch Linux's (0BSD).
 
