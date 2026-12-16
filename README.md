@@ -1,17 +1,10 @@
 # xscale
 
-Move an X11 window from a laptop at 1.6× scaling to a monitor at 1×. With xscale, it stays sharp and matches the size of the same app on Wayland.
-
-[![The same X11 window moves between two displays with stock scaling and with xscale](assets/preview.webp)](https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4)
+Keep X11 windows sharp and the right size as you move them between displays.
 
 [Watch the 34-second comparison in 1440p](https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4)
 
-| X11 apps | On a monitor at 1.6 | On a monitor at 1 |
-|---|---|---|
-| Omarchy as it ships | small: drawn at 1, shown pixel for pixel | right |
-| Hyprland as it ships | blurry: drawn at 1, enlarged | right |
-| Omarchy and a scale set per app | sharp, sized by hand for this monitor | too big: the same pixels |
-| **xscale** | **sharp, the size of the Wayland app** | **sharp, the size of the Wayland app** |
+[![The same X11 window moves between two displays with stock scaling and with xscale](assets/preview.webp)](https://github.com/ParkerrDev/xscale/releases/latest/download/xscale.mp4)
 
 ```bash
 omarchy plugin add https://github.com/ParkerrDev/xscale --enable
@@ -21,6 +14,18 @@ Then click the new button in the bar's tray to set it up.
 
 > For Omarchy with Hyprland 0.56 or 0.57. The plugin needs Omarchy 4.5 or newer; on older Omarchy, install [by hand](#by-hand). Setup supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks before changing anything, then asks for sudo to install the patched packages. Log out and back in to use them.
 > `xscale uninstall` puts Arch's back and takes the rest away.
+
+<details>
+<summary><b>Compare X11 scaling</b></summary>
+
+| X11 apps | On a monitor at 1.6 | On a monitor at 1 |
+|---|---|---|
+| Omarchy as it ships | small: drawn at 1, shown pixel for pixel | right |
+| Hyprland as it ships | blurry: drawn at 1, enlarged | right |
+| Omarchy and a scale set per app | sharp, sized by hand for this monitor | too big: the same pixels |
+| **xscale** | **sharp, the size of the Wayland app** | **sharp, the size of the Wayland app** |
+
+</details>
 
 <details>
 <summary><b>How it works</b></summary>
