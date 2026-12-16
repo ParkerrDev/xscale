@@ -144,6 +144,41 @@ for origin in download cache; do
   fi
 done
 
+# A valid proof for Arch cannot authorize an identically named Omarchy build.
+export SYNC_hyprland=0.57.0-1 HAVE_hyprland=0.57.0-1 REPO_hyprland=omarchy PACKAGER_hyprland=Omarchy
+hyprland no
+cat >"$tmp/bin/gh" <<'SH'
+#!/bin/bash
+set -eu
+[[ $1 == attestation && $2 == verify && $3 == *.pkg.tar.zst.proof ]]
+proof=$3
+grep -Fxq 'hyprland-omarchy-0.57.0-1.8' "$proof"
+if [[ ${WRONG_SOURCE:-0} == 1 ]]; then
+  hash=$(sed 's/^hyprland-omarchy-/hyprland-/' "$proof" | sha256sum)
+else
+  hash=$(sha256sum < "$proof")
+fi
+jq -n --arg name "${proof##*/}" --arg h "${hash%% *}" \
+  '[{verificationResult:{statement:{subject:[{name:$name,digest:{sha256:$h}}]}}}]'
+SH
+if WRONG_SOURCE=1 "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 ||
+  ! grep -q 'cannot authenticate hyprland-omarchy' "$tmp/install.log" || [ -e "$XDG_CACHE_HOME/privileged" ]; then
+  cat "$tmp/install.log"
+  echo "FAIL a proof from Arch must never authorize Omarchy's package"
+  fail=1
+else
+  echo "ok   wrong recipe source rejected before privilege"
+fi
+if "$root/bin/xscale" install --no-build >"$tmp/install.log" 2>&1 &&
+  grep -q 'pacman -U' "$XDG_CACHE_HOME/privileged"; then
+  echo "ok   matching source proof accepted by the simulated installer"
+else
+  cat "$tmp/install.log"
+  echo "FAIL matching source proof"
+  fail=1
+fi
+rm -f "$XDG_CACHE_HOME/privileged"
+
 # Unknown recipes must stop before git or makepkg. A remote with a matching
 # version but different contents cannot substitute its own revision.
 export SYNC_hyprland=0.57.2-999

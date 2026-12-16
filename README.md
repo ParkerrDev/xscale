@@ -10,7 +10,7 @@ Keep X11 windows sharp and the right size as you move them between displays.
 omarchy plugin add https://github.com/ParkerrDev/xscale --enable
 ```
 
-Then click the new button in the bar's tray to set it up.
+Right-click the tray button to check display scales and X11 status immediately. Left-click to review the package changes needed for sharp scaling. Enabling the widget leaves system packages alone.
 
 > For Omarchy with Hyprland 0.56 or 0.57. The plugin needs Omarchy 4.5 or newer; on older Omarchy, install [by hand](#by-hand). Setup supports Lua and the Hyprlang configuration used on Omarchy 3.8.5 stable. It asks before changing anything, then asks for sudo to install the patched packages. Log out and back in to use them.
 > `xscale uninstall` puts Arch's back and takes the rest away.
@@ -54,7 +54,7 @@ Omarchy builds its own Hyprland on some channels, from its own recipe with patch
 
 The [packages workflow](.github/workflows/packages.yml) checks Arch and Omarchy stable, rc and edge every four hours. Local and hosted builds fetch the full commit listed for the repository, package and version in [recipes.lock](pkg/recipes.lock). They check the commit and package version before running makepkg. A new upstream version needs a reviewed pin. If no pin exists, update xscale before building.
 
-Before installation, xscale copies each downloaded or cached package into a private directory and verifies it against [packages.lock](pkg/packages.lock). For releases newer than that file, it requires an authenticated GitHub CLI (`github-cli`) and verifies the exact filename and digest against an attestation from this repository's packages workflow on master. If verification fails, installation stops. The release's SHA256SUMS is provided for manual checks. Local builds use separate output directories.
+Before installation, xscale copies each downloaded or cached package into a private directory and verifies it against [packages.lock](pkg/packages.lock). For releases newer than that file, it requires an authenticated GitHub CLI (`github-cli`) and verifies a proof signed by this repository's packages workflow on master. The proof covers the release tag, filename and SHA-256 digest. The tag distinguishes an Omarchy build from an Arch build with the same filename. Older unpinned downloads without this proof need a reviewed pin. If verification fails, installation stops. The release's SHA256SUMS is provided for manual checks. Local builds use separate output directories.
 
 </details>
 

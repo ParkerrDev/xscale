@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Sign the release tag too. Arch and Omarchy can build the same filename.
+set -euo pipefail
+tag=${1:?missing release tag}
+file=${2:?missing package}
+name=${file##*/}
+[[ $tag =~ ^[A-Za-z0-9.+_:-]+$ && $name =~ ^[A-Za-z0-9.+_:-]+\.pkg\.tar\.zst$ ]]
+digest=$(sha256sum < "$file")
+printf 'xscale-v1\n%s\n%s\n%s\n' "$tag" "$name" "${digest%% *}"

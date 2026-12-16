@@ -92,6 +92,8 @@ jobs:
       - name: Build
         if: steps.recipe.outputs.skip != 'yes' && (steps.released.outputs.already != 'yes' || github.event_name == 'workflow_dispatch')
         working-directory: /tmp/recipe
+        env:
+          TAG: ${{ steps.recipe.outputs.tag }}
         run: |
           su builder -c 'makepkg --printsrcinfo' |
             awk '$1 ~ /^(make|check)?depends$/ { print $3 }' | sed 's/[<>=].*//' |
@@ -101,11 +103,16 @@ jobs:
           cd /tmp/out
           sha256sum -- *.pkg.tar.zst >SHA256SUMS
           cat SHA256SUMS
+          for file in *.pkg.tar.zst; do
+            "$GITHUB_WORKSPACE/pkg/package-proof" "$TAG" "$file" >"$file.proof"
+          done
       - name: Attest
         if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: /tmp/out/*.pkg.tar.zst
+          subject-path: |
+            /tmp/out/*.pkg.tar.zst
+            /tmp/out/*.pkg.tar.zst.proof
       - name: Release
         if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
         env:

@@ -396,9 +396,12 @@ verify_package() {
     [ "$pin" = "$digest" ] || die "package digest mismatch for $tag"
   else
     command -v gh >/dev/null || die "update xscale or install github-cli to verify $tag"
-    gh attestation verify "$file" -R ParkerrDev/xscale --source-ref refs/heads/master \
+    local proof=$file.proof proof_digest
+    "$ROOT/pkg/package-proof" "$tag" "$file" >"$proof" || die "cannot bind $name to $tag"
+    proof_digest=$(sha256sum < "$proof") || die "cannot hash package proof"
+    gh attestation verify "$proof" -R ParkerrDev/xscale --source-ref refs/heads/master \
       --signer-workflow ParkerrDev/xscale/.github/workflows/packages.yml --format json |
-      jq -e --arg name "$name" --arg digest "$digest" \
+      jq -e --arg name "$name.proof" --arg digest "${proof_digest%% *}" \
         'any(.[].verificationResult.statement.subject[]; .name == $name and .digest.sha256 == $digest)' >/dev/null ||
       die "cannot authenticate $tag with the xscale packages workflow"
   fi

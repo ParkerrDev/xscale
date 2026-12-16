@@ -64,6 +64,9 @@ PLAN
     read -r -n 1 -s -p "Press any key to close."
     ;;
   status)
+    echo "Display scales"
+    hyprctl -j monitors | jq -r '.[] | select(.disabled != true) | "  \(.name|@json)  \(.width)x\(.height)  \(.scale)x"' || true
+    echo
     "$(root)/bin/xscale" status || true
     if [ "$(state)" = relogin ]; then echo; echo "Log out and back in to use xscale's Hyprland."; fi
     echo

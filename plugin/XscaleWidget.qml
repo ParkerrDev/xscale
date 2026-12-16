@@ -43,8 +43,8 @@ BarWidget {
     onTriggered: if (!probe.running) probe.running = true
   }
 
-  function activate() {
-    const action = root.mode === "setup" || root.mode === "repair" ? "setup" : "status"
+  function activate(statusOnly) {
+    const action = !statusOnly && (root.mode === "setup" || root.mode === "repair") ? "setup" : "status"
     Commons.Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", Commons.Util.shellQuote(root.control) + " " + action])
     refresh.restart()
   }
@@ -57,6 +57,6 @@ BarWidget {
     active: root.mode === "repair"
     dimmed: root.mode === "setup" || root.mode === "relogin"
     tooltipText: strings.t("tooltip." + root.mode)
-    onPressed: function(mouseButton) { root.activate() }
+    onPressed: function(mouseButton) { root.activate(mouseButton === Qt.RightButton) }
   }
 }
