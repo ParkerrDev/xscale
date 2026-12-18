@@ -1,5 +1,6 @@
 # source package version commit
 arch xorg-xwayland 24.1.15-1 ada9131aab9753ddf3f67fdb3f77065804d7102a
+arch xorg-xwayland 26.1.0-1 cca003c9252180c3cb3665b6de07745d29b76617
 arch hyprland 0.57.2-2 795e22d3b88a69bbaec13070815eefeb7e738184
 arch hyprland 0.57.2-4 f320c1080757db75bcbbabb00b29df0ecce6a14a
 arch hyprland 0.57.2-5 f2e0dff9e3dc275a42ab8c069378d7a688160db6
