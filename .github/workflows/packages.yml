@@ -53,21 +53,17 @@ jobs:
         run: |
           pkg/omarchy-channel.sh "$CHANNEL"
           pacman -Syy
-          # only a channel with a Hyprland of its own is built, and only then
-          # is the container moved to that channel's snapshot of Arch, which
-          # can be weeks older than the image (packages split since then
-          # leave files a downgrade has to take over)
-          if [ "$(LC_ALL=C pacman -Si "$NAME" | awk '/^Repository / { print $3; exit }')" = omarchy ]; then
-            pacman -Suu --noconfirm --overwrite '*'
-          fi
       - name: Recipe
         id: recipe
         run: |
-          repo=$(LC_ALL=C pacman -Si "$NAME" | awk '/^Repository / { print $3; exit }')
-          if [ -n "$CHANNEL" ] && [ "$repo" != omarchy ]; then
-            echo "Omarchy's $CHANNEL channel takes $NAME from $repo: nothing of its own to build"
+          repo=$(pkg/ci-target "$NAME" "$CHANNEL")
+          if [ "$repo" = skip ]; then
             echo "skip=yes" >>"$GITHUB_OUTPUT"
             exit 0
+          fi
+          # Move to the channel snapshot only for an Omarchy build.
+          if [ "$repo" = omarchy ]; then
+            pacman -Suu --noconfirm --overwrite '*'
           fi
           chown -R builder .
           version=$(su builder -c "bin/xscale recipe $NAME /tmp/recipe")

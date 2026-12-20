@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Shell and Lua
         run: |
-          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh plugin/control tests/check.sh tests/omarchy-config.sh
+          shellcheck bin/xscale install.sh uninstall.sh hooks/post-update.sh session/uwsm-env pkg/omarchy-channel.sh pkg/ci-target plugin/control tests/check.sh tests/omarchy-config.sh
           luac -p hypr/xscale.lua
           tests/hyprland-xwayland-reload.sh
           runuser -u builder -- tests/check.sh
@@ -48,6 +48,8 @@ jobs:
         run: |
           chown -R builder .
           for name in xorg-xwayland hyprland; do
+            target=$(pkg/ci-target "$name")
+            [ "$target" != skip ] || continue
             su builder -c "bin/xscale recipe $name /tmp/recipe-$name"
             su builder -c "cd /tmp/recipe-$name && GNUPGHOME=/tmp/recipe-$name/.gnupg makepkg --config \"$GITHUB_WORKSPACE/pkg/makepkg.conf\" --nobuild --nodeps"
           done
@@ -56,7 +58,8 @@ jobs:
           pkg/omarchy-channel.sh edge
           # The patch check only needs the channel's recipe and sources.
           pacman -Syy
-          if [ "$(LC_ALL=C pacman -Si hyprland | awk '/^Repository / { print $3; exit }')" = omarchy ]; then
+          target=$(pkg/ci-target hyprland edge)
+          if [ "$target" = omarchy ]; then
             su builder -c "bin/xscale recipe hyprland /tmp/recipe-omarchy"
             su builder -c "cd /tmp/recipe-omarchy && GNUPGHOME=/tmp/recipe-omarchy/.gnupg makepkg --config \"$GITHUB_WORKSPACE/pkg/makepkg.conf\" --nobuild --nodeps"
           fi

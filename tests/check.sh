@@ -22,6 +22,26 @@ esac
 SH
 chmod +x "$tmp/bin/pacman"
 export PATH="$tmp/bin:$PATH" XDG_STATE_HOME=$tmp/state XDG_CACHE_HOME=$tmp/cache XDG_CONFIG_HOME=$tmp/config
+# Scheduled discovery can wait for review. Broken metadata and locks still fail.
+(
+  cp "$root/pkg/ci-target" "$tmp/"
+  printf 'omarchy hyprland 1.0-2 %040d\narch hyprland 1.0-1 %040d\n' 1 2 >"$tmp/recipes.lock"
+  export GITHUB_STEP_SUMMARY=$tmp/summary GITHUB_EVENT_NAME=schedule REPO_hyprland=omarchy
+  target() { SYNC_hyprland=$1 "$tmp/ci-target" hyprland "${2-edge}"; }
+  [ "$(target 1.0-2)" = omarchy ]
+  [ "$(target 1.0-1)" = omarchy ] # older gap goes to the strict recipe check
+  [ "$(target 1.0-3 2>"$tmp/warning")" = skip ]
+  grep -q '^::warning::edge hyprland 1.0-3' "$tmp/warning"
+  grep -q 'awaits review' "$tmp/summary"
+  [ "$(GITHUB_EVENT_NAME=push target 1.0-3)" = omarchy ]
+  [ "$(GITHUB_EVENT_NAME=workflow_dispatch target 1.0-3)" = omarchy ]
+  [ "$(REPO_hyprland=extra target 1.0-1)" = skip ]
+  [ "$(REPO_hyprland=extra target 1.0-1 '')" = arch ]
+  if target '' || target invalid; then exit 1; fi
+  printf 'omarchy hyprland 1.0-2 %040d\n' 3 >>"$tmp/recipes.lock"
+  if target 1.0-3; then exit 1; fi
+  echo "ok   scheduled recipe discovery"
+)
 fail=0
 status_has() { # status_has TEXT WHAT
   local out
