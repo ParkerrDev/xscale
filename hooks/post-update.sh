@@ -18,8 +18,13 @@ mapfile -t replaced < <("$xscale" check)
 [ "${#replaced[@]}" -eq 0 ] && exit 0
 
 echo "xscale: the update replaced xscale's ${replaced[*]}"
-if sudo -n true 2>/dev/null && "$xscale" install --no-build --noconfirm; then
-  exit 0
-fi
-echo "xscale: \`xscale install\` puts xscale's back (and builds it if there is no prebuilt one yet)"
+# Each release is independent. A missing Xwayland must not keep the
+# Hyprland build from reaching later hooks that compile native plugins.
+for name in "${replaced[@]}"; do
+  if sudo -n true 2>/dev/null &&
+    "$xscale" install --only="$name" --no-build --noconfirm; then
+    continue
+  fi
+  echo "xscale: $name is pending. The next update retries it, or run xscale install --only=$name."
+done
 exit 0

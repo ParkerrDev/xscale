@@ -199,6 +199,22 @@ else
 fi
 rm -f "$XDG_CACHE_HOME/privileged"
 
+# One bad download must not block the other package or reach pacman.
+mkdir -p "$XDG_STATE_HOME/xscale"
+touch "$XDG_STATE_HOME/xscale/packages"
+HAVE_xorg_xwayland=26.1.0-1 SYNC_xorg_xwayland=26.1.0-1 PACKAGER_xorg_xwayland=Arch \
+  "$root/hooks/post-update.sh" >"$tmp/hook.log" 2>&1
+if grep -q 'xorg-xwayland is pending' "$tmp/hook.log" &&
+  grep -q 'pacman -U .*hyprland-0.57.0-1.8-' "$XDG_CACHE_HOME/privileged" &&
+  ! grep -q 'pacman -U .*xorg-xwayland' "$XDG_CACHE_HOME/privileged"; then
+  echo "ok   post-update repairs Hyprland independently of Xwayland"
+else
+  cat "$tmp/hook.log"
+  echo "FAIL independent update repair"
+  fail=1
+fi
+rm -f "$XDG_CACHE_HOME/privileged"
+
 # Unknown recipes must stop before git or makepkg. A remote with a matching
 # version but different contents cannot substitute its own revision.
 export SYNC_hyprland=0.57.2-999

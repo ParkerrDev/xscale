@@ -9,6 +9,7 @@
 #                      builds its own Hyprland, xscale's is Omarchy's recipe
 #                      with the patch, and an Omarchy Hyprland that has
 #                      xwayland:scale already is kept. Then log out and back in.
+#                        --only=NAME  repair just hyprland or xorg-xwayland
 #                        --no-build    never build here; fail instead
 #                        --noconfirm   ask pacman nothing
 #   xscale check       name each package that does not scale X11 apps as
@@ -420,7 +421,7 @@ stage_package() {
   else
     mkdir -p "$out" || die "cannot create $out"
     echo "xscale: downloading $name"
-    curl -fL --max-time 900 --progress-bar -o "$dest" \
+    curl -fL --retry 3 --connect-timeout 30 --max-time 900 --progress-bar -o "$dest" \
       "https://github.com/$REPO/releases/download/$tag/$name" || return 1
     verify_package "$dest" "$tag" "$name"
     cp -T --remove-destination -- "$dest" "$file" || die "cannot cache $name"
@@ -459,19 +460,20 @@ cmd_build() {
 }
 
 cmd_install() {
-  local build=yes confirm=() name want have file files=()
+  local build=yes confirm=() name want have file files=() targets=("${PACKAGES[@]}")
   stage=$(mktemp -d)
   trap 'rm -rf "$stage"' EXIT
   while [ $# -gt 0 ]; do
     case $1 in
+      --only=hyprland|--only=xorg-xwayland) targets=("${1#*=}") ;;
       --no-build) build=no ;;
       --noconfirm) confirm=(--noconfirm) ;;
-      *) die "install takes --no-build and --noconfirm" ;;
+      *) die "install takes --only=hyprland or --only=xorg-xwayland, --no-build and --noconfirm" ;;
     esac
     shift
   done
   [ "$(id -u)" != 0 ] || die "run it as yourself: it asks for sudo when it needs it"
-  for name in "${PACKAGES[@]}"; do
+  for name in "${targets[@]}"; do
     want=$(wanted_version "$name")
     have=$(installed_version "$name")
     if [ "$have" = "$want" ]; then

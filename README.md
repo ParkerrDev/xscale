@@ -97,7 +97,7 @@ xscale install                                   # the packages, when you are re
 
 The daily checks install and remove xscale against the current `dev`, `master` and default branch of `omacom/omarchy`. They exercise each branch's session config and post-update hook. Omarchy's `dev` and `quattro` use Lua. The Omarchy 3.8.5 `master` template uses Hyprlang, which works with Hyprland 0.56. If your channel offers Hyprland 0.57, migrate to a Lua config before setting up xscale. Hyprland 0.57 ignores `hyprland.conf`.
 
-When Arch or Omarchy releases a new Hyprland or Xwayland, `omarchy update` installs theirs in place of xscale's. The post-update hook then installs xscale's build of the new release, with the sudo the update already asked for. If sudo has closed, or the new release came out too recently to be prebuilt, it says to run `xscale install`, which builds it here if it has to.
+When Arch or Omarchy releases a new Hyprland or Xwayland, `omarchy update` installs theirs in place of xscale's. The post-update hook restores each verified package independently using the update’s existing authorization. A missing Xwayland release leaves Hyprland free to update before compositor plugins rebuild. The next update retries outstanding packages. If sudo has closed, or the new release came out too recently to be prebuilt, it says to run `xscale install`, which builds it here if it has to.
 
 Hyprland plugins are built against the installed Hyprland's headers (hyprpm does that), and xscale's Hyprland installs its headers like Arch's.
 
