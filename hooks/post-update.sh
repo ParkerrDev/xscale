@@ -12,6 +12,20 @@ xscale=$(dirname "$(dirname "$(readlink -f "$0")")")/bin/xscale
 # only where xscale's packages were installed and not restored since
 [ -e "$STATE/packages" ] || exit 0
 
+# Hyprland can read Lua while pacman is replacing Omarchy's defaults.
+# Retry once only for its emergency bindings and an unset xscale option.
+# A config reload leaves native plugins mapped in the running compositor.
+config=${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -f "$config" ] &&
+  grep -q '^-- >>> xscale (' "$config" &&
+  timeout 5 hyprctl getoption xwayland:scale -j 2>/dev/null |
+    jq -e '.set == false and .float == 0' >/dev/null &&
+  timeout 5 hyprctl binds -j 2>/dev/null |
+    jq -e 'map(.key) == ["Q","R","M"] and all(.[]; .modmask == 64 and .description == "")' >/dev/null; then
+  echo "xscale: Hyprland has only emergency bindings. Reading the installed configuration again."
+  timeout 10 hyprctl reload || echo "xscale: could not reload the Hyprland configuration"
+fi
+
 # what no longer scales X11 apps: xscale's build replaced by the
 # repositories', unless that is an Omarchy Hyprland with xwayland:scale itself
 mapfile -t replaced < <("$xscale" check)

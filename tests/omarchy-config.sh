@@ -17,6 +17,9 @@ SH
 cat >"$tmp/bin/hyprctl" <<'SH'
 #!/bin/sh
 case "$1" in
+  getoption) echo '{"set":false,"float":0}' ;;
+  binds) echo "${BINDS:-[]}" ;;
+  reload) echo reload >>"$HOME/reloads" ;;
   -j) echo "${OPTION:-no such option}" ;;
   keyword) echo "$*" >>"$HOME/keywords"; echo ok ;;
   *) exit 1 ;;
@@ -91,6 +94,16 @@ mkdir -p "$XDG_STATE_HOME/xscale"
 touch "$XDG_STATE_HOME/xscale/packages"
 "$upstream/bin/omarchy-hook" post-update
 grep -Fxq -- '-Q hyprland' "$HOME/pacman.calls"
+if [ "$entry" = hyprland.lua ]; then
+  export HYPRLAND_INSTANCE_SIGNATURE=test
+  BINDS=$(jq -nc '["Q","R","M"] | map({key:.,modmask:64,description:""})')
+  export BINDS
+  "$upstream/bin/omarchy-hook" post-update
+  grep -Fxq reload "$HOME/reloads"
+  BINDS=$(jq -c '. + [{key:"X",modmask:72,description:"custom"}]' <<<"$BINDS")
+  "$upstream/bin/omarchy-hook" post-update
+  test "$(wc -l <"$HOME/reloads")" -eq 1
+fi
 "$root/uninstall.sh"
 cmp "$config" "$upstream/config/hypr/$entry"
 test ! -L "$XDG_CONFIG_HOME/omarchy/hooks/post-update.d/40-xscale.sh"
