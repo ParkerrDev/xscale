@@ -169,7 +169,7 @@ jobs:
             shift
             sort -u "$@" | while read -r a b c rest; do
               awk -v a="$a" -v b="$b" -v c="$c" '$1 == a && $2 == b && $3 == c { found = 1 } END { exit !found }' "$lock" ||
-                echo "$a $b $c $rest" >>"$lock"
+                echo "$a $b $c${rest:+ $rest}" >>"$lock"
             done
           }
           shopt -s nullglob
