@@ -1,6 +1,5 @@
 #!/bin/bash
 # Print the recipe source, or skip a channel using Arch's own build.
-# Only scheduled discovery may defer a version newer than every reviewed pin.
 set -euo pipefail
 name=$1
 channel=${2:-}
@@ -17,24 +16,10 @@ elif [[ -n $channel ]]; then
   exit 0
 fi
 
-if [[ ${GITHUB_EVENT_NAME:-} == schedule ]]; then
-  lock=$(dirname "$0")/recipes.lock
-  pins=$(awk -v s="$source" -v n="$name" '$1 == s && $2 == n {
-    if (NF != 4 || $4 !~ /^[0-9a-f]{40}$/ || seen[$3]++) exit 1
-    print $3
-  }' "$lock") || { echo "Invalid pins for $source $name" >&2; exit 1; }
-  [[ -n $pins ]] || { echo "Missing pins for $source $name" >&2; exit 1; }
-  while read -r pin; do
-    newer=$(vercmp "$version" "$pin")
-    if [[ $newer != 1 ]]; then
-      echo "$source"
-      exit 0
-    fi
-  done <<<"$pins"
-  message="${channel:-arch} $name $version awaits review in pkg/recipes.lock. No patch test or release for this version yet."
-  echo "::warning::$message" >&2
-  echo "* $message" >>"$GITHUB_STEP_SUMMARY"
-  echo skip
-  exit 0
-fi
+# A broken lock fails every run. A version it does not pin is built from the
+# recipe `xscale recipe` resolves, and the workflow pins it after release.
+lock=$(dirname "$0")/recipes.lock
+awk -v s="$source" -v n="$name" '$1 == s && $2 == n {
+  if (NF != 4 || $4 !~ /^[0-9a-f]{40}$/ || seen[$3]++) exit 1
+}' "$lock" || { echo "Invalid pins for $source $name" >&2; exit 1; }
 echo "$source"

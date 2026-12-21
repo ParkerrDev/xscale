@@ -11,7 +11,7 @@ name: packages
 # published. A channel whose Hyprland is Arch's builds nothing of its own.
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [master]
@@ -128,5 +128,61 @@ jobs:
             if [ "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false ]; then
               exit 0
             fi
+          done
+          exit 1
+      - name: Pins
+        if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
+        env:
+          tag: ${{ steps.recipe.outputs.tag }}
+          release: ${{ steps.recipe.outputs.version }}
+        run: |
+          mkdir -p /tmp/pins
+          read -r source name version commit </tmp/recipe/.xscale-recipe
+          echo "$source $name $version $commit" >/tmp/pins/recipes
+          file=$NAME-$release-x86_64.pkg.tar.zst
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D /tmp/pins/dl
+          digest=$(sha256sum <"/tmp/pins/dl/$file")
+          echo "$tag $file ${digest%% *}" >/tmp/pins/packages
+          rm -rf /tmp/pins/dl
+      - uses: actions/upload-artifact@v4
+        if: steps.recipe.outputs.skip != 'yes' && steps.released.outputs.already != 'yes'
+        with:
+          name: pins-${{ matrix.name }}-${{ matrix.channel || 'arch' }}
+          path: /tmp/pins
+  # Record what was released, so installs without a GitHub login can verify it
+  # and the next build of the same version takes the same recipe.
+  pin:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pins-*
+          path: /tmp/pins
+      - name: Commit
+        run: |
+          [ -d /tmp/pins ] || exit 0
+          add() { # add LOCK FILE...: append lines whose first three fields are new
+            local lock=$1 a b c rest
+            shift
+            sort -u "$@" | while read -r a b c rest; do
+              awk -v a="$a" -v b="$b" -v c="$c" '$1 == a && $2 == b && $3 == c { found = 1 } END { exit !found }' "$lock" ||
+                echo "$a $b $c $rest" >>"$lock"
+            done
+          }
+          shopt -s nullglob
+          recipes=(/tmp/pins/*/recipes) packages=(/tmp/pins/*/packages)
+          [ "${#recipes[@]}" -eq 0 ] || add pkg/recipes.lock "${recipes[@]}"
+          [ "${#packages[@]}" -eq 0 ] || add pkg/packages.lock "${packages[@]}"
+          git diff --quiet && exit 0
+          git diff
+          git -c user.name=ParkerrDev -c user.email=114211845+ParkerrDev@users.noreply.github.com \
+            commit -qam "pin the recipes and packages the packages workflow released"
+          for delay in 0 5 20; do
+            sleep "$delay"
+            git push origin HEAD:master && exit 0
+            git pull -q --rebase origin master
           done
           exit 1

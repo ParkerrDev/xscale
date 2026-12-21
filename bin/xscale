@@ -338,13 +338,56 @@ cmd_recipe() {
   ours_version "$version" "$(overlay_value "$name" release "$version")"
 }
 
-# Fetch just the reviewed commit in a fresh repository. Never source the
-# PKGBUILD to identify it, or search a mutable branch for a matching version.
+# The recipe commit for a version recipes.lock does not pin yet. Omarchy
+# rebuilds its Hyprland every few days, so waiting for a pin left machines
+# without xscale's build after each update. Arch's: the tag Arch released the
+# version under. Omarchy's: the newest commit on its master that carries the
+# version, when every such commit holds the same recipe (.omarchy and .SRCINFO
+# are metadata). These are the commits this machine already installs Omarchy's
+# and Arch's own builds of. A dotted hotfix (12.1) has no commit, so needs a pin.
+# The PKGBUILD is only read as text, never sourced.
+resolved_recipe() (
+  local source=$1 name=$2 version=$3 tag repo commit have found='' recipes=''
+  if [ "$source" = arch ]; then
+    tag=${version/:/-}
+    git ls-remote "https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git" "refs/tags/$tag*" |
+      awk -v t="refs/tags/$tag" '$2 == t "^{}" { peeled = $1 } $2 == t { plain = $1 }
+        END { c = peeled ? peeled : plain; if (c !~ /^[0-9a-f]{40}$/) exit 1; print c }'
+    return
+  fi
+  [[ ${version##*-} != *.* ]] || exit 1
+  repo=$(mktemp -d)
+  trap 'rm -rf "$repo"' EXIT
+  git init -q --bare "$repo"
+  git -C "$repo" remote add origin "$OMARCHY_PKGS"
+  git -C "$repo" fetch -q --no-tags --filter=blob:none --depth=1000 origin master 2>/dev/null || exit 1
+  for commit in $(git -C "$repo" rev-list -n 200 FETCH_HEAD -- "pkgbuilds/$name"); do
+    have=$(recipe_version "$(git -C "$repo" show "$commit:pkgbuilds/$name/PKGBUILD" 2>/dev/null)")
+    # newest first: past the version, only older ones follow
+    if [ "$have" != "$version" ]; then
+      if [ -n "$found" ] || [ "$(vercmp "$have" "$version")" -lt 0 ]; then break; fi
+      continue
+    fi
+    found=${found:-$commit}
+    recipes+=$(git -C "$repo" ls-tree -r "$commit:pkgbuilds/$name" |
+      grep -Ev $'\t(\\.omarchy/|\\.SRCINFO$)' | sha256sum)$'\n'
+  done
+  [ -n "$found" ] && [ "$(sort -u <<<"$recipes" | grep -c .)" -eq 1 ] || exit 1
+  echo "$found"
+)
+
+# Fetch just the pinned (or resolved) commit in a fresh repository. Never
+# source the PKGBUILD to identify it.
 pinned_recipe() (
   local name=$1 version=$2 dir=$3 source commit url tree repo
   source=$(recipe_source "$name")
   commit=$(awk -v s="$source" -v n="$name" -v v="$version" \
     '$1 == s && $2 == n && $3 == v {print $4}' "$ROOT/pkg/recipes.lock")
+  if [ -z "$commit" ]; then
+    commit=$(resolved_recipe "$source" "$name" "$version") ||
+      die "no unique reviewed recipe for $source $name $version, and $source's history names none; update xscale"
+    echo "xscale: $source $name $version has no pin yet: using $source's recipe at $commit" >&2
+  fi
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "no unique reviewed recipe for $source $name $version; update xscale"
   url="https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git"
   tree=$commit
@@ -369,6 +412,8 @@ pinned_recipe() (
     ! grep -q 'xwayland-scale' "$dir/PKGBUILD" || die "Omarchy already includes xwayland:scale"
   fi
   [ "$(recipe_version "$(cat "$dir/PKGBUILD")")" = "$version" ] || die "recipe version mismatch for $name $version"
+  # for the packages workflow, which pins what it built
+  echo "$source $name $version $commit" >"$dir/.xscale-recipe"
 )
 
 # The version a PKGBUILD's text makes: [epoch:]pkgver-pkgrel
@@ -437,7 +482,7 @@ build_one() {
   if [ -n "$missing" ]; then
     echo "xscale: building $name needs ${missing//$'\n'/ }"
     # shellcheck disable=SC2086 # one package a word
-    sudo pacman -S --needed --asdeps $missing
+    sudo pacman -S --needed --asdeps ${confirm[@]+"${confirm[@]}"} $missing
   fi
   mkdir -p "$(dirname "$file")"
   echo "xscale: building $name $want, which takes a while (log: $dir.log)"

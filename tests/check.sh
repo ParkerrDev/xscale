@@ -22,25 +22,20 @@ esac
 SH
 chmod +x "$tmp/bin/pacman"
 export PATH="$tmp/bin:$PATH" XDG_STATE_HOME=$tmp/state XDG_CACHE_HOME=$tmp/cache XDG_CONFIG_HOME=$tmp/config
-# Scheduled discovery can wait for review. Broken metadata and locks still fail.
+# Every run builds the channel's version, pinned or not. Broken metadata and locks fail.
 (
   cp "$root/pkg/ci-target" "$tmp/"
   printf 'omarchy hyprland 1.0-2 %040d\narch hyprland 1.0-1 %040d\n' 1 2 >"$tmp/recipes.lock"
-  export GITHUB_STEP_SUMMARY=$tmp/summary GITHUB_EVENT_NAME=schedule REPO_hyprland=omarchy
+  export REPO_hyprland=omarchy
   target() { SYNC_hyprland=$1 "$tmp/ci-target" hyprland "${2-edge}"; }
   [ "$(target 1.0-2)" = omarchy ]
-  [ "$(target 1.0-1)" = omarchy ] # older gap goes to the strict recipe check
-  [ "$(target 1.0-3 2>"$tmp/warning")" = skip ]
-  grep -q '^::warning::edge hyprland 1.0-3' "$tmp/warning"
-  grep -q 'awaits review' "$tmp/summary"
-  [ "$(GITHUB_EVENT_NAME=push target 1.0-3)" = omarchy ]
-  [ "$(GITHUB_EVENT_NAME=workflow_dispatch target 1.0-3)" = omarchy ]
+  [ "$(GITHUB_EVENT_NAME=schedule target 1.0-3)" = omarchy ] # unpinned: resolved, never deferred
   [ "$(REPO_hyprland=extra target 1.0-1)" = skip ]
   [ "$(REPO_hyprland=extra target 1.0-1 '')" = arch ]
   if target '' || target invalid; then exit 1; fi
   printf 'omarchy hyprland 1.0-2 %040d\n' 3 >>"$tmp/recipes.lock"
   if target 1.0-3; then exit 1; fi
-  echo "ok   scheduled recipe discovery"
+  echo "ok   recipe discovery builds unpinned versions"
 )
 fail=0
 status_has() { # status_has TEXT WHAT
@@ -202,9 +197,16 @@ rm -f "$XDG_CACHE_HOME/privileged"
 # One bad download must not block the other package or reach pacman.
 mkdir -p "$XDG_STATE_HOME/xscale"
 touch "$XDG_STATE_HOME/xscale/packages"
-HAVE_xorg_xwayland=26.1.0-1 SYNC_xorg_xwayland=26.1.0-1 PACKAGER_xorg_xwayland=Arch \
+# Without a prebuilt package the hook builds here; no recipe can be fetched
+# in this test, so that build fails before makepkg and the package is pending.
+mkdir -p "$tmp/offline"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/offline/git"
+chmod +x "$tmp/offline/git"
+HAVE_xorg_xwayland=26.1.0-1 SYNC_xorg_xwayland=26.1.0-1 PACKAGER_xorg_xwayland=Arch PATH="$tmp/offline:$PATH" \
   "$root/hooks/post-update.sh" >"$tmp/hook.log" 2>&1
-if grep -q 'xorg-xwayland is pending' "$tmp/hook.log" &&
+if grep -q 'building xorg-xwayland here' "$tmp/hook.log" &&
+  grep -q 'xorg-xwayland is pending' "$tmp/hook.log" &&
+  ! grep -q 'building hyprland here' "$tmp/hook.log" &&
   grep -q 'pacman -U .*hyprland-0.57.0-1.8-' "$XDG_CACHE_HOME/privileged" &&
   ! grep -q 'pacman -U .*xorg-xwayland' "$XDG_CACHE_HOME/privileged"; then
   echo "ok   post-update repairs Hyprland independently of Xwayland"
@@ -215,27 +217,58 @@ else
 fi
 rm -f "$XDG_CACHE_HOME/privileged"
 
-# Unknown recipes must stop before git or makepkg. A remote with a matching
+# A pinned version takes only its pinned commit: a remote with a matching
 # version but different contents cannot substitute its own revision.
-export SYNC_hyprland=0.57.2-999
-if "$root/bin/xscale" recipe hyprland "$tmp/unknown" >"$tmp/recipe.log" 2>&1 ||
-  ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
-  echo "FAIL unpinned recipe"
-  fail=1
-else
-  echo "ok   unknown recipe rejected"
-fi
 export XSCALE_OMARCHY_PKGS=$tmp/remote SYNC_hyprland=0.57.2-18
+fixture() { # fixture PKGREL [EXTRA]: commit an Omarchy recipe at that release
+  mkdir -p "$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/.omarchy"
+  printf 'pkgver=0.57.2\npkgrel=%s\n%s' "$1" "${2:-}" >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/PKGBUILD"
+  date +%s%N >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/.omarchy/package.json"
+  git -C "$XSCALE_OMARCHY_PKGS" add pkgbuilds
+  git -C "$XSCALE_OMARCHY_PKGS" -c user.name=fixture -c user.email=fixture@example.org commit -qm "fixture $1"
+  git -C "$XSCALE_OMARCHY_PKGS" rev-parse HEAD
+}
 git init -q -b master "$XSCALE_OMARCHY_PKGS"
-mkdir -p "$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland"
-printf 'pkgver=0.57.2\npkgrel=18\n' >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/PKGBUILD"
-git -C "$XSCALE_OMARCHY_PKGS" add pkgbuilds
-git -C "$XSCALE_OMARCHY_PKGS" -c user.name=fixture -c user.email=fixture@example.org commit -qm fixture
+fixture 18 >/dev/null
 if "$root/bin/xscale" recipe hyprland "$tmp/wrong" >"$tmp/recipe.log" 2>&1 || [ -e "$tmp/wrong/PKGBUILD" ]; then
   echo "FAIL substituted recipe"
   fail=1
 else
   echo "ok   a matching version cannot substitute for a pinned commit"
+fi
+# A version no commit carries stops before makepkg.
+export SYNC_hyprland=0.57.2-999
+if "$root/bin/xscale" recipe hyprland "$tmp/unknown" >"$tmp/recipe.log" 2>&1 ||
+  ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
+  echo "FAIL unknown recipe"
+  fail=1
+else
+  echo "ok   unknown recipe rejected"
+fi
+# An unpinned version resolves to the newest commit carrying it when the
+# commits differ only in Omarchy's metadata, as its rebuilds do.
+fixture 30 >/dev/null
+newest=$(fixture 30)
+export SYNC_hyprland=0.57.2-30
+if "$root/bin/xscale" recipe hyprland "$tmp/auto" >"$tmp/recipe.log" 2>&1 &&
+  [ "$(cat "$tmp/auto/.xscale-recipe")" = "omarchy hyprland 0.57.2-30 $newest" ] &&
+  [ ! -e "$tmp/auto/.omarchy" ]; then
+  echo "ok   an unpinned Omarchy rebuild resolves to its recipe"
+else
+  cat "$tmp/recipe.log"
+  echo "FAIL unpinned rebuild"
+  fail=1
+fi
+# Two different recipes under one version are ambiguous.
+fixture 31 >/dev/null
+fixture 31 'source=(changed)' >/dev/null
+export SYNC_hyprland=0.57.2-31
+if "$root/bin/xscale" recipe hyprland "$tmp/ambiguous" >"$tmp/recipe.log" 2>&1 ||
+  ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
+  echo "FAIL ambiguous recipe"
+  fail=1
+else
+  echo "ok   two recipes under one version are rejected"
 fi
 
 # `xscale settings` on a Hyprland at 1.6 without xwayland:scale, under
