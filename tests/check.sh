@@ -219,17 +219,19 @@ rm -f "$XDG_CACHE_HOME/privileged"
 
 # A pinned version takes only its pinned commit: a remote with a matching
 # version but different contents cannot substitute its own revision.
+# The other cases use 0.57.99, a version Hyprland never released, so a pin
+# the packages workflow adds for a real Omarchy rebuild cannot meet them.
 export XSCALE_OMARCHY_PKGS=$tmp/remote SYNC_hyprland=0.57.2-18
-fixture() { # fixture PKGREL [EXTRA]: commit an Omarchy recipe at that release
+fixture() { # fixture VERSION [EXTRA]: commit an Omarchy recipe at that version
   mkdir -p "$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/.omarchy"
-  printf 'pkgver=0.57.2\npkgrel=%s\n%s' "$1" "${2:-}" >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/PKGBUILD"
+  printf 'pkgver=%s\npkgrel=%s\n%s' "${1%-*}" "${1##*-}" "${2:-}" >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/PKGBUILD"
   date +%s%N >"$XSCALE_OMARCHY_PKGS/pkgbuilds/hyprland/.omarchy/package.json"
   git -C "$XSCALE_OMARCHY_PKGS" add pkgbuilds
   git -C "$XSCALE_OMARCHY_PKGS" -c user.name=fixture -c user.email=fixture@example.org commit -qm "fixture $1"
   git -C "$XSCALE_OMARCHY_PKGS" rev-parse HEAD
 }
 git init -q -b master "$XSCALE_OMARCHY_PKGS"
-fixture 18 >/dev/null
+fixture 0.57.2-18 >/dev/null
 if "$root/bin/xscale" recipe hyprland "$tmp/wrong" >"$tmp/recipe.log" 2>&1 || [ -e "$tmp/wrong/PKGBUILD" ]; then
   echo "FAIL substituted recipe"
   fail=1
@@ -237,7 +239,7 @@ else
   echo "ok   a matching version cannot substitute for a pinned commit"
 fi
 # A version no commit carries stops before makepkg.
-export SYNC_hyprland=0.57.2-999
+export SYNC_hyprland=0.57.99-999
 if "$root/bin/xscale" recipe hyprland "$tmp/unknown" >"$tmp/recipe.log" 2>&1 ||
   ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
   echo "FAIL unknown recipe"
@@ -247,11 +249,11 @@ else
 fi
 # An unpinned version resolves to the newest commit carrying it when the
 # commits differ only in Omarchy's metadata, as its rebuilds do.
-fixture 30 >/dev/null
-newest=$(fixture 30)
-export SYNC_hyprland=0.57.2-30
+fixture 0.57.99-30 >/dev/null
+newest=$(fixture 0.57.99-30)
+export SYNC_hyprland=0.57.99-30
 if "$root/bin/xscale" recipe hyprland "$tmp/auto" >"$tmp/recipe.log" 2>&1 &&
-  [ "$(cat "$tmp/auto/.xscale-recipe")" = "omarchy hyprland 0.57.2-30 $newest" ] &&
+  [ "$(cat "$tmp/auto/.xscale-recipe")" = "omarchy hyprland 0.57.99-30 $newest" ] &&
   [ ! -e "$tmp/auto/.omarchy" ]; then
   echo "ok   an unpinned Omarchy rebuild resolves to its recipe"
 else
@@ -260,9 +262,9 @@ else
   fail=1
 fi
 # Two different recipes under one version are ambiguous.
-fixture 31 >/dev/null
-fixture 31 'source=(changed)' >/dev/null
-export SYNC_hyprland=0.57.2-31
+fixture 0.57.99-31 >/dev/null
+fixture 0.57.99-31 'source=(changed)' >/dev/null
+export SYNC_hyprland=0.57.99-31
 if "$root/bin/xscale" recipe hyprland "$tmp/ambiguous" >"$tmp/recipe.log" 2>&1 ||
   ! grep -q 'no unique reviewed recipe' "$tmp/recipe.log"; then
   echo "FAIL ambiguous recipe"
